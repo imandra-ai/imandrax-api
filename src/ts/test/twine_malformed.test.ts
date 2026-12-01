@@ -183,15 +183,17 @@ describe("regressions", () => {
     expect(new twine.Decoder(int(1, 2n ** 63n - 1n)).get_int(0)).toBe(2n ** 63n - 1n);
     expect(new twine.Decoder(int(2, 2n ** 63n - 1n)).get_int(0)).toBe(-(2n ** 63n));
     for (const kind of [1, 2]) {
-      expect(() => new twine.Decoder(int(kind, 2n ** 63n)).get_int(0)).toThrow(/is above/);
+      expect(() => new twine.Decoder(int(kind, 2n ** 63n)).get_int(0)).toThrow(
+        /does not fit in int64/,
+      );
     }
   });
 
-  test("tag number fits in OCaml int", () => {
-    // as in imandrakit's decoder, which reads it into an OCaml int (63 bits)
+  test("tag number fits in int64", () => {
+    // not limited to OCaml's 63-bit int, unlike imandrakit's decoder
     const tag = (n: bigint) => bytes(0x8f, ...leb128(n - 15n), 0x00);
-    new twine.Decoder(tag(2n ** 62n - 1n)).value(0);
-    expect(() => new twine.Decoder(tag(2n ** 62n)).value(0)).toThrow(/is above/);
+    new twine.Decoder(tag(2n ** 63n - 1n)).value(0);
+    expect(() => new twine.Decoder(tag(2n ** 63n)).value(0)).toThrow(/does not fit in int64/);
   });
 
   test("skipping a constructor throws TwineError", () => {

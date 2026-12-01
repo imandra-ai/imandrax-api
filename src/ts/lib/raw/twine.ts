@@ -11,8 +11,6 @@
 export type offset = number;
 
 const INT64_MAX = 2n ** 63n - 1n;
-/** OCaml's `max_int` */
-const INT_MAX = 2n ** 62n - 1n;
 
 /** A cache for decoding some values */
 export type Cache<T> = Map<offset, T>;
@@ -263,16 +261,16 @@ export class Decoder {
   }
 
   /**
-   * returns (int, n_bytes_consumed). As in imandrakit's decoder, the reference, an int's number
-   * fits in int64 (`limit` = `INT64_MAX`), and every other one in OCaml's 63-bit int.
+   * returns (int, n_bytes_consumed). As in imandrakit's decoder, the reference, the number fits in
+   * int64.
    */
-  private __getint64(off: offset, low: number, limit: bigint = INT_MAX): [bigint, number] {
+  private __getint64(off: offset, low: number): [bigint, number] {
     if (low < 15) {
       return [BigInt(low), 0];
     }
     const [rest, consumed] = this._leb128(off + 1);
-    if (rest + 15n > limit) {
-      throw new TwineError({ msg: `number at off=${hex(off)} is above ${limit}`, offset: off });
+    if (rest + 15n > INT64_MAX) {
+      throw new TwineError({ msg: `number at off=${hex(off)} does not fit in int64`, offset: off });
     }
     return [rest + 15n, consumed];
   }
@@ -316,7 +314,7 @@ export class Decoder {
       case 10:
       case 14:
       case 15: {
-        const [_, n_bytes] = this.__getint64(off, low, INT64_MAX);
+        const [_, n_bytes] = this.__getint64(off, low);
         return off + 1 + n_bytes;
       }
       case 3:
@@ -349,10 +347,10 @@ export class Decoder {
   get_int(off: offset): bigint {
     const [o, high, low] = this._head(off);
     if (high === 1) {
-      return this.__getint64(o, low, INT64_MAX)[0];
+      return this.__getint64(o, low)[0];
     } else if (high === 2) {
       // negative int
-      return -this.__getint64(o, low, INT64_MAX)[0] - 1n;
+      return -this.__getint64(o, low)[0] - 1n;
     } else if (high === 5) {
       // bigint
       const bytes = this.get_bytes(o);

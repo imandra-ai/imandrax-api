@@ -158,6 +158,9 @@ let regressions : corrupted list =
         "8f71108f711fd2fffffffffffffffc61fc72ff0210f52805" );
       (* a string that is not UTF-8 *)
       "\"fg\", then byte 1 set to 0x80", "42806702";
+      (* beyond OCaml's int, within int64: the reference rejects it, the Python
+         decoder accepts it, and that is not a verdict *)
+      "tag 2^62(false)", "8ff1ffffffffffffff3f000a";
     ]
 
 type corruption =
@@ -222,6 +225,11 @@ let never_crashes (dec : P.t) =
       | Reply (Error msg) -> T.fail_reportf "unparseable reply: %s" msg
       | Died msg -> T.fail_reportf "%s" msg)
 
+(** Whether the reference rejected a number only because it does not fit in
+    OCaml's 63-bit int: imandrakit reads tag numbers, constructor indexes and
+    lengths into one, which is OCaml's limit, not twine's. *)
+let beyond_ocaml_int msg = String.ends_with ~suffix:"does not fit in int" msg
+
 (** Verdicts are compared, and values when both accept. Error messages are not:
     both rejecting is agreement. *)
 let same_as_reference ~(reference : P.t) (dec : P.t) =
@@ -229,6 +237,11 @@ let same_as_reference ~(reference : P.t) (dec : P.t) =
     ~print:print_corrupted (gen_corrupted ()) (fun { bytes; _ } ->
       match P.request dec bytes, P.request reference bytes with
       | Reply (Ok (Decode_error _)), Reply (Ok (Decode_error _)) -> true
+      (* not a verdict: a decoder may accept a number that OCaml's int cannot
+         hold *)
+      | Reply (Ok (Value _)), Reply (Ok (Decode_error msg))
+        when beyond_ocaml_int msg ->
+        true
       | ( Reply (Ok ((Value _ | Decode_error _) as ours)),
           Reply (Ok ((Value _ | Decode_error _) as theirs)) ) ->
         Sexp.equal_reply ours theirs

@@ -10,8 +10,6 @@ from typing import Any, Protocol
 offset = int
 
 INT64_MAX = 2**63 - 1
-INT_MAX = 2**62 - 1
-"""OCaml's `max_int`"""
 
 # Note [Twine Data Format]
 # ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -21,8 +19,7 @@ INT_MAX = 2**62 - 1
 # LEB128 integer stored right after the first byte.
 #
 # As in imandrakit's decoder, the reference: the LEB128 integer is at most 10 bytes
-# long and below 2^64, an int's number fits in int64 (`INT64_MAX`), and every other
-# number fits in OCaml's 63-bit int (`INT_MAX`).
+# long and below 2^64, and the number fits in int64.
 #
 #   kind       meaning               the number is       after the first byte
 #   ---------  --------------------  ------------------  ------------------------------
@@ -193,25 +190,25 @@ class Decoder:
                 return res, i + 1
         raise Error(f"LEB128 integer at off=0x{off:x} is longer than 10 bytes")
 
-    def __getint64(
-        self, off: offset, low: int, *, limit: int = INT_MAX
-    ) -> tuple[int, int]:
+    def __getint64(self, off: offset, low: int) -> tuple[int, int]:
         """Reads the number held by a value's first byte.
 
         Args:
             off: Offset of the value's first byte.
             low: The first byte's low nibble.
-            limit: The largest number accepted: `INT64_MAX` for an int.
 
         Returns:
             The number, and how many bytes after the first byte it takes up (0 when
             `low < 15`).
+
+        Raises:
+            Error: If the number does not fit in int64.
         """
         if low < 15:
             return low, 0
         rest, consumed = self._leb128(off=off + 1)
-        if rest + 15 > limit:
-            raise Error(f"number at off=0x{off:x} is above {limit}")
+        if rest + 15 > INT64_MAX:
+            raise Error(f"number at off=0x{off:x} does not fit in int64")
         return rest + 15, consumed
 
     def _deref(self, off: offset) -> tuple[offset, int, int]:
@@ -293,11 +290,11 @@ class Decoder:
         """Reads an integer: kind 1 (non-negative), 2 (negative) or 5 (bigint)."""
         off, high, low = self._deref(off)
         if high == 1:
-            x, _ = self.__getint64(off=off, low=low, limit=INT64_MAX)
+            x, _ = self.__getint64(off=off, low=low)
             return x
         elif high == 2:
             # negative int
-            x, _ = self.__getint64(off=off, low=low, limit=INT64_MAX)
+            x, _ = self.__getint64(off=off, low=low)
             return -x - 1
         elif high == 5:
             # bigint

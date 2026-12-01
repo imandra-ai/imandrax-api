@@ -214,18 +214,18 @@ def test_int_fits_in_int64():
     assert twine.Decoder(int_bytes(1, 2**63 - 1)).get_int(off=0) == 2**63 - 1
     assert twine.Decoder(int_bytes(2, 2**63 - 1)).get_int(off=0) == -(2**63)
     for kind in (1, 2):
-        with pytest.raises(twine.Error, match="is above"):
+        with pytest.raises(twine.Error, match="does not fit in int64"):
             twine.Decoder(int_bytes(kind, 2**63)).get_int(off=0)
 
 
-def test_tag_number_fits_in_ocaml_int():
-    # as in imandrakit's decoder, which reads it into an OCaml int (63 bits)
+def test_tag_number_fits_in_int64():
+    # not limited to OCaml's 63-bit int, unlike imandrakit's decoder
     def tag_bytes(n: int) -> bytes:
         return b"\x8f" + leb128(n - 15) + b"\x00"
 
-    twine.Decoder(tag_bytes(2**62 - 1)).value(off=0)
-    with pytest.raises(twine.Error, match="is above"):
-        twine.Decoder(tag_bytes(2**62)).value(off=0)
+    twine.Decoder(tag_bytes(2**63 - 1)).value(off=0)
+    with pytest.raises(twine.Error, match="does not fit in int64"):
+        twine.Decoder(tag_bytes(2**63)).value(off=0)
 
 
 def test_unhashable_dict_key_raises_twine_error():

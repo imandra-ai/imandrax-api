@@ -62,10 +62,16 @@ The reference rejects a string that is not valid UTF-8, as the Python and
 TypeScript decoders do. imandrakit's decoder itself returns any bytes; the
 OCaml adapter adds the check.
 
+imandrakit reads tag numbers, constructor indexes and lengths into OCaml's
+63-bit int, and rejects larger ones. That is OCaml's limit, not twine's: when
+the reference rejects a number only for that reason and the decoder accepts it,
+the case is skipped for property 6. Twine's own limit is int64, which every
+decoder applies.
+
 It needs an imandrakit whose decoder rejects malformed input instead of
 crashing or reading outside the buffer:
 [imandrakit#29](https://github.com/imandra-ai/imandrakit/pull/29). Until it is
-merged, the CI job pins imandrakit to that pull request.
+merged, property 6 fails, and property 5 too in the `ocaml` job.
 
 ### Text form (used in comparsion)
 
