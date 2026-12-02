@@ -489,7 +489,7 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "aiohttp", marker = "extra == 'async'" },
-    { name = "protobuf", specifier = "==5.29.6" },
+    { name = "protobuf", specifier = ">=5.29.5,<8" },
     { name = "requests" },
     { name = "structlog" },
 ]
