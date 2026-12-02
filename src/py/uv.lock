@@ -458,7 +458,7 @@ wheels = [
 
 [[package]]
 name = "imandrax-api"
-version = "0.21.0.1"
+version = "0.21.0.2"
 source = { editable = "." }
 dependencies = [
     { name = "protobuf" },
