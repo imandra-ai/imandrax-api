@@ -1,7 +1,7 @@
 FROM ocaml/opam:debian-ocaml-5.2 AS base
 
 WORKDIR /build/
-RUN cd /home/opam/opam-repository; git fetch origin; git checkout 5c72e343eeec9a0b0dff77b43cdaa9653028686c -q; opam upd
+RUN cd /home/opam/opam-repository; git fetch origin; git checkout 68b60fff1b58efb22b2d55d83812c8565718aaf6 -q; opam upd
 RUN sudo chown -R opam: /build/
 COPY --chown=opam ./src/ ./src/
 COPY --chown=opam ./vendor ./vendor
