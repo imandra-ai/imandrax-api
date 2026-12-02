@@ -82,9 +82,7 @@
     (>= 3.0)
     :with-test))
   (trace
-   (and
-    (>= 0.10)
-    (< 0.11)))
+   (>= 0.12))
   logs
   (ocaml
    (>= 4.14))
@@ -115,9 +113,7 @@
     (>= 0.7)
     (<= 0.11)))
   (trace
-   (and
-    (>= 0.10)
-    (< 0.11)))
+   (>= 0.12))
   (pbrt
    (>= 4.0))
   (pbrt_yojson
@@ -134,9 +130,7 @@
   lwt
   twirp_cohttp_lwt_unix
   (trace
-   (and
-    (>= 0.10)
-    (< 0.11)))
+   (>= 0.12))
   (pbrt
    (>= 4.0))
   (pbrt_yojson
@@ -157,9 +151,7 @@
   (imandrax-api-client-ezcurl
    (= :version))
   (trace
-   (and
-    (>= 0.10)
-    (< 0.11)))
+   (>= 0.12))
   ppx_deriving))
 
 (package
