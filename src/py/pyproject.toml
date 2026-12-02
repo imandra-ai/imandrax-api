@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "imandrax_api"
-version = "0.21.0.1"
+version = "0.21.0.2"
 description = "Imandrax API client library"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
-dependencies = ["protobuf==5.29.6", "requests", "structlog"]
+dependencies = ["protobuf>=5.29.5,<8", "requests", "structlog"]
 
 [project.optional-dependencies]
 async = ["aiohttp"]
@@ -24,6 +24,9 @@ packages = [
     "imandrax_api.v1",
     "imandrax_api.v2",
 ]
+
+[tool.setuptools.package-data]
+imandrax_api = ["py.typed"]
 
 [tool.pyright]
 strict = ["**"]

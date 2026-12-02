@@ -12,7 +12,7 @@ depends: [
   "imandrax-api-client" {= version}
   "lwt"
   "twirp_cohttp_lwt_unix"
-  "trace" {>= "0.10" & < "0.11"}
+  "trace" {>= "0.12"}
   "pbrt" {>= "4.0"}
   "pbrt_yojson" {>= "4.0"}
   "pbrt_services" {>= "4.0"}
