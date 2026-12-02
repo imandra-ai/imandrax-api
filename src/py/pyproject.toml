@@ -25,6 +25,9 @@ packages = [
     "imandrax_api.v2",
 ]
 
+[tool.setuptools.package-data]
+imandrax_api = ["py.typed"]
+
 [tool.pyright]
 strict = ["**"]
 venvPath = "."
