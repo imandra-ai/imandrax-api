@@ -14,19 +14,22 @@ from typing import Any
 
 import pytest
 
-from imandrax_api.bindings import task_pb2
+from imandrax_api.bindings import simple_api_pb2, task_pb2
 from imandrax_api.bindings.api_pb2 import ArtifactResult
 from imandrax_api.v2.interface import (
     AsyncClient,
     Client,
     ClientGoneError,
+    EvalOutput,
     EvalSrcResponse,
+    EvaluationTask,
     NoClientError,
     NotFetchedError,
     ProofObligation,
     ProofObligationTask,
     ProofObligationTaskResult,
     Task,
+    UnexpectedResponseError,
     task_of_raw,
 )
 from imandrax_api.v2.mir import DB
@@ -62,6 +65,16 @@ def test_task_without_client_raises_on_fetch():
         _ = t.result
     with pytest.raises(NoClientError):
         asyncio.run(t.fetch_all())
+
+
+def test_eval_output_task_is_required_evaluation_task():
+    pb_task = task_pb2.Task(id=task_pb2.TaskID(id="task:eval"), kind=task_pb2.TASK_EVAL)
+    out = EvalOutput.of_raw(simple_api_pb2.EvalOutput(success=True, task=pb_task))
+    assert isinstance(out.task, EvaluationTask)
+    assert str(out.task.id) == "task:eval"
+
+    with pytest.raises(UnexpectedResponseError, match="Response has no task"):
+        EvalOutput.of_raw(simple_api_pb2.EvalOutput(success=True))
 
 
 # Client
