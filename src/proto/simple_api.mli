@@ -130,6 +130,7 @@ type eval_output = private {
   mutable success : bool;
   mutable value_as_ocaml : string;
   mutable errors : Error.error list;
+  mutable task : Task.task option;
 }
 
 type proved = private {
@@ -883,6 +884,7 @@ val make_eval_output :
   ?success:bool ->
   ?value_as_ocaml:string ->
   ?errors:Error.error list ->
+  ?task:Task.task ->
   unit ->
   eval_output
 (** [make_eval_output … ()] is a builder for type [eval_output] *)
@@ -903,6 +905,12 @@ val eval_output_set_value_as_ocaml : eval_output -> string -> unit
 
 val eval_output_set_errors : eval_output -> Error.error list -> unit
   (** set field errors in eval_output *)
+
+val eval_output_has_task : eval_output -> bool
+  (** presence of field "task" in [eval_output] *)
+
+val eval_output_set_task : eval_output -> Task.task -> unit
+  (** set field task in eval_output *)
 
 val make_proved : 
   ?proof_pp:string ->

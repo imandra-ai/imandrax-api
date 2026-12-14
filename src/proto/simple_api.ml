@@ -123,6 +123,7 @@ type eval_output = {
   mutable success : bool;
   mutable value_as_ocaml : string;
   mutable errors : Error.error list;
+  mutable task : Task.task option;
 }
 
 type proved = {
@@ -453,6 +454,7 @@ let default_eval_output (): eval_output =
   success=false;
   value_as_ocaml="";
   errors=[];
+  task=None;
 }
 
 let default_proved (): proved =
@@ -1093,6 +1095,7 @@ let make_eval_src_req
 
 let[@inline] eval_output_has_success (self:eval_output) : bool = (Pbrt.Bitfield.get self._presence 0)
 let[@inline] eval_output_has_value_as_ocaml (self:eval_output) : bool = (Pbrt.Bitfield.get self._presence 1)
+let[@inline] eval_output_has_task (self:eval_output) : bool = self.task != None
 
 let[@inline] eval_output_set_success (self:eval_output) (x:bool) : unit =
   self._presence <- (Pbrt.Bitfield.set self._presence 0); self.success <- x
@@ -1100,6 +1103,8 @@ let[@inline] eval_output_set_value_as_ocaml (self:eval_output) (x:string) : unit
   self._presence <- (Pbrt.Bitfield.set self._presence 1); self.value_as_ocaml <- x
 let[@inline] eval_output_set_errors (self:eval_output) (x:Error.error list) : unit =
   self.errors <- x
+let[@inline] eval_output_set_task (self:eval_output) (x:Task.task) : unit =
+  self.task <- Some x
 
 let copy_eval_output (self:eval_output) : eval_output =
   { self with success = self.success }
@@ -1108,6 +1113,7 @@ let make_eval_output
   ?(success:bool option)
   ?(value_as_ocaml:string option)
   ?(errors=[])
+  ?(task:Task.task option)
   () : eval_output  =
   let _res = default_eval_output () in
   (match success with
@@ -1117,6 +1123,9 @@ let make_eval_output
   | None -> ()
   | Some v -> eval_output_set_value_as_ocaml _res v);
   eval_output_set_errors _res errors;
+  (match task with
+  | None -> ()
+  | Some v -> eval_output_set_task _res v);
   _res
 
 let[@inline] proved_has_proof_pp (self:proved) : bool = (Pbrt.Bitfield.get self._presence 0)
@@ -2010,6 +2019,7 @@ let rec pp_eval_output fmt (v:eval_output) =
     Pbrt.Pp.pp_record_field ~absent:(not (eval_output_has_success v)) ~first:true "success" Pbrt.Pp.pp_bool fmt v.success;
     Pbrt.Pp.pp_record_field ~absent:(not (eval_output_has_value_as_ocaml v)) ~first:false "value_as_ocaml" Pbrt.Pp.pp_string fmt v.value_as_ocaml;
     Pbrt.Pp.pp_record_field ~first:false "errors" (Pbrt.Pp.pp_list Error.pp_error) fmt v.errors;
+    Pbrt.Pp.pp_record_field ~first:false "task" (Pbrt.Pp.pp_option Task.pp_task) fmt v.task;
   in
   Pbrt.Pp.pp_brk pp_i fmt ()
 
@@ -2583,6 +2593,12 @@ let rec encode_pb_eval_output (v:eval_output) encoder =
     Pbrt.Encoder.nested Error.encode_pb_error x encoder;
     Pbrt.Encoder.key 10 Pbrt.Bytes encoder; 
   ) v.errors encoder;
+  begin match v.task with
+  | Some x -> 
+    Pbrt.Encoder.nested Task.encode_pb_task x encoder;
+    Pbrt.Encoder.key 11 Pbrt.Bytes encoder; 
+  | None -> ();
+  end;
   ()
 
 let rec encode_pb_proved (v:proved) encoder = 
@@ -3596,6 +3612,11 @@ let rec decode_pb_eval_output d =
     end
     | Some (10, pk) -> 
       Pbrt.Decoder.unexpected_payload_message "eval_output" 10 pk
+    | Some (11, Pbrt.Bytes) -> begin
+      eval_output_set_task v (Task.decode_pb_task (Pbrt.Decoder.nested d));
+    end
+    | Some (11, pk) -> 
+      Pbrt.Decoder.unexpected_payload_message "eval_output" 11 pk
     | Some (_, payload_kind) -> Pbrt.Decoder.skip d payload_kind
   done;
   (v : eval_output)
@@ -4707,6 +4728,9 @@ let rec encode_json_eval_output (v:eval_output) =
     let l = v.errors |> List.map Error.encode_json_error in
     ("errors", `List l) :: !assoc 
   );
+  assoc := (match v.task with
+    | None -> !assoc
+    | Some v -> ("task", Task.encode_json_task v) :: !assoc);
   `Assoc !assoc
 
 let rec encode_json_proved (v:proved) = 
@@ -5538,6 +5562,8 @@ let rec decode_json_eval_output d =
         | json_value -> (Error.decode_json_error json_value)
       ) l;
     end
+    | ("task", json_value) -> 
+      eval_output_set_task v (Task.decode_json_task json_value)
     
     | (_, _) -> () (*Unknown fields are ignored*)
   ) assoc;
@@ -5546,6 +5572,7 @@ let rec decode_json_eval_output d =
     success = v.success;
     value_as_ocaml = v.value_as_ocaml;
     errors = v.errors;
+    task = v.task;
   } : eval_output)
 
 let rec decode_json_proved d =
