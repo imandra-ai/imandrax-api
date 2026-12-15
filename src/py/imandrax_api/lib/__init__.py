@@ -1881,6 +1881,33 @@ def Common_Decomp_lift_bool_of_twine(d: twine.Decoder, off: int) -> Common_Decom
          case twine.Constructor(idx=idx):
              raise twine.Error(f'expected Common_Decomp_lift_bool, got invalid constructor {idx}')
 
+# clique Imandrax_api_common.Decomp.algorithm (cached: false)
+# def Imandrax_api_common.Decomp.algorithm (mangled name: "Common_Decomp_algorithm")
+@dataclass(slots=True, frozen=True)
+class Common_Decomp_algorithm_Eager:
+    pass
+
+@dataclass(slots=True, frozen=True)
+class Common_Decomp_algorithm_Lazy:
+    pass
+
+@dataclass(slots=True, frozen=True)
+class Common_Decomp_algorithm_Enumerative:
+    pass
+
+type Common_Decomp_algorithm = Common_Decomp_algorithm_Eager| Common_Decomp_algorithm_Lazy| Common_Decomp_algorithm_Enumerative
+
+def Common_Decomp_algorithm_of_twine(d: twine.Decoder, off: int) -> Common_Decomp_algorithm:
+    match d.get_cstor(off=off):
+         case twine.Constructor(idx=0, args=args):
+             return Common_Decomp_algorithm_Eager()
+         case twine.Constructor(idx=1, args=args):
+             return Common_Decomp_algorithm_Lazy()
+         case twine.Constructor(idx=2, args=args):
+             return Common_Decomp_algorithm_Enumerative()
+         case twine.Constructor(idx=idx):
+             raise twine.Error(f'expected Common_Decomp_algorithm, got invalid constructor {idx}')
+
 # clique Imandrax_api_common.Decomp.t_ (cached: false)
 # def Imandrax_api_common.Decomp.t_ (mangled name: "Common_Decomp_t_")
 @dataclass(slots=True, frozen=True)
@@ -1892,6 +1919,7 @@ class Common_Decomp_t_:
     ctx_simp: bool
     lift_bool: Common_Decomp_lift_bool
     prune: bool
+    algorithm: None | Common_Decomp_algorithm
 
 def Common_Decomp_t__of_twine(d: twine.Decoder, off: int) -> Common_Decomp_t_:
     fields = list(d.get_array(off=off))
@@ -1902,7 +1930,8 @@ def Common_Decomp_t__of_twine(d: twine.Decoder, off: int) -> Common_Decomp_t_:
     ctx_simp = d.get_bool(off=fields[4])
     lift_bool = Common_Decomp_lift_bool_of_twine(d=d, off=fields[5])
     prune = d.get_bool(off=fields[6])
-    return Common_Decomp_t_(f_id=f_id,assuming=assuming,basis=basis,rule_specs=rule_specs,ctx_simp=ctx_simp,lift_bool=lift_bool,prune=prune)
+    algorithm = twine.optional(d=d, off=fields[7], d0=lambda d, off: Common_Decomp_algorithm_of_twine(d=d, off=off))
+    return Common_Decomp_t_(f_id=f_id,assuming=assuming,basis=basis,rule_specs=rule_specs,ctx_simp=ctx_simp,lift_bool=lift_bool,prune=prune,algorithm=algorithm)
 
 # clique Imandrax_api_common.Decl.t_poly (cached: false)
 # def Imandrax_api_common.Decl.t_poly (mangled name: "Common_Decl_t_poly")
@@ -2699,6 +2728,7 @@ class Mir_Decomp:
     ctx_simp: bool
     lift_bool: Common_Decomp_lift_bool
     prune: bool
+    algorithm: None | Common_Decomp_algorithm
 
 def Mir_Decomp_of_twine(d: twine.Decoder, off: int) -> Mir_Decomp:
     fields = list(d.get_array(off=off))
@@ -2709,7 +2739,8 @@ def Mir_Decomp_of_twine(d: twine.Decoder, off: int) -> Mir_Decomp:
     ctx_simp = d.get_bool(off=fields[4])
     lift_bool = Common_Decomp_lift_bool_of_twine(d=d, off=fields[5])
     prune = d.get_bool(off=fields[6])
-    return Mir_Decomp(f_id=f_id,assuming=assuming,basis=basis,rule_specs=rule_specs,ctx_simp=ctx_simp,lift_bool=lift_bool,prune=prune)
+    algorithm = twine.optional(d=d, off=fields[7], d0=lambda d, off: Common_Decomp_algorithm_of_twine(d=d, off=off))
+    return Mir_Decomp(f_id=f_id,assuming=assuming,basis=basis,rule_specs=rule_specs,ctx_simp=ctx_simp,lift_bool=lift_bool,prune=prune,algorithm=algorithm)
 
 # clique Imandrax_api_mir.Decl.t (cached: false)
 # def Imandrax_api_mir.Decl.t (mangled name: "Mir_Decl")

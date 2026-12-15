@@ -127,12 +127,14 @@ module Make (Fut : FUT) = struct
     self.rpc#rpc_call ~timeout_s API.Simple.Client.instance_name arg
 
   let decompose ?timeout_s (self : t) ~(name : string) ?assuming ?(basis = [])
-      ?(rule_specs = []) ?(prune = true) ?ctx_simp ?lift_bool ?string_results
-      ?compute_timeout ~(session : API.session) () : API.decompose_res Fut.t =
+      ?(rule_specs = []) ?(prune = true) ?ctx_simp ?lift_bool ?algorithm
+      ?string_results ?compute_timeout ~(session : API.session) () :
+      API.decompose_res Fut.t =
     let timeout_s = Option.value ~default:self.default_timeout_s timeout_s in
     let arg =
       API.make_decompose_req ~session ~name ?assuming ~basis ?lift_bool
-        ?ctx_simp ~rule_specs ~prune ?string_results ?timeout:compute_timeout ()
+        ?algorithm ?ctx_simp ~rule_specs ~prune ?string_results
+        ?timeout:compute_timeout ()
     in
     self.rpc#rpc_call ~timeout_s API.Simple.Client.decompose arg
 

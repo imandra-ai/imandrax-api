@@ -652,6 +652,15 @@ pub enum CommonDecompLift_bool {
   All,
 }
 
+// clique Imandrax_api_common.Decomp.algorithm
+// immediate
+#[derive(Debug, Clone, FromTwine)]
+pub enum CommonDecompAlgorithm {
+  Eager,
+  Lazy,
+  Enumerative,
+}
+
 // clique Imandrax_api_common.Decomp.t_
 #[derive(Debug, Clone, FromTwine)]
 pub struct CommonDecompT_<'a> {
@@ -662,6 +671,7 @@ pub struct CommonDecompT_<'a> {
   pub ctx_simp: bool,
   pub lift_bool: CommonDecompLift_bool,
   pub prune: bool,
+  pub algorithm: Option<CommonDecompAlgorithm>,
 }
 
 
@@ -851,6 +861,7 @@ pub struct MirDecomp<'a> {
   pub ctx_simp: bool,
   pub lift_bool: CommonDecompLift_bool,
   pub prune: bool,
+  pub algorithm: Option<CommonDecompAlgorithm>,
 }
 
 

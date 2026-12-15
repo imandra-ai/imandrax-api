@@ -51,6 +51,7 @@ def by_name(
     prune: Optional[bool] = None,
     ctx_simp: Optional[bool] = None,
     lift_bool: Optional[simple_api_pb2.LiftBool] = None,
+    algorithm: Optional[simple_api_pb2.DecompAlgorithm] = None,
 ) -> Decomp:
     """Decompose the function called `name`."""
     by_name_msg = simple_api_pb2.DecomposeReqFull.ByName(
@@ -66,6 +67,8 @@ def by_name(
         by_name_msg.ctx_simp = ctx_simp
     if lift_bool is not None:
         by_name_msg.lift_bool = lift_bool
+    if algorithm is not None:
+        by_name_msg.algorithm = algorithm
     return Decomp(by_name=by_name_msg)
 
 
@@ -76,9 +79,7 @@ def merge(d1: Decomp, d2: Decomp) -> Decomp:
 
 def compound_merge(d1: Decomp, d2: Decomp) -> Decomp:
     """Compound-merge two decompositions."""
-    return Decomp(
-        compound_merge=simple_api_pb2.DecomposeReqFull.CompoundMerge(d1=d1, d2=d2)
-    )
+    return Decomp(compound_merge=simple_api_pb2.DecomposeReqFull.CompoundMerge(d1=d1, d2=d2))
 
 
 def prune(d: Decomp) -> Decomp:
@@ -106,8 +107,7 @@ def let(bindings: list[tuple[str, Decomp]], and_then: Decomp) -> Decomp:
     return Decomp(
         set=simple_api_pb2.DecomposeReqFull.LocalVarLet(
             bindings=[
-                simple_api_pb2.DecomposeReqFull.LocalVarBinding(name=n, d=d)
-                for (n, d) in bindings
+                simple_api_pb2.DecomposeReqFull.LocalVarBinding(name=n, d=d) for (n, d) in bindings
             ],
             and_then=and_then,
         )

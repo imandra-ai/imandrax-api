@@ -43,6 +43,7 @@ def by_name(
     prune: bool | None = None,
     ctx_simp: bool | None = None,
     lift_bool: LiftBool | None = None,
+    algorithm:
 ) -> Decomp:
     """Decompose the function `name`
 

@@ -171,6 +171,7 @@ class Client:
         prune: bool | None = None,
         ctx_simp: bool | None = None,
         lift_bool: LiftBool | None = None,
+        algorithm: DecompAlgorithm | None = None,
         timeout: float | None = None,
         string_results: bool | None = None,
         compute_timeout: int | None = None,
@@ -185,6 +186,7 @@ class Client:
             prune: Whether to prune infeasible regions
             ctx_simp: Whether to simplify regions in their context
             lift_bool: How Boolean subterms are lifted into region constraints
+            algorithm: The algorithm to compute the decomposition
             timeout: The HTTP request timeout, in seconds; `None` uses the client's `timeout`
             string_results: Whether to also return each region's constraints and invariant in IML
                 syntax, as `Region.constraints_str` and `Region.invariant_str`
@@ -199,6 +201,7 @@ class Client:
                 prune=prune,
                 ctx_simp=ctx_simp,
                 lift_bool=_lift_bool_to_pb(lift_bool),
+                algorithm=_decomp_algorithm_to_pb(algorithm)
                 timeout=timeout,
                 string_results=string_results,
                 compute_timeout=compute_timeout,
@@ -559,6 +562,7 @@ class AsyncClient:
         prune: bool | None = None,
         ctx_simp: bool | None = None,
         lift_bool: LiftBool | None = None,
+        algorithm: DecompAlgorithm | None = None,
         timeout: float | None = None,
         string_results: bool | None = None,
         compute_timeout: int | None = None,
@@ -587,6 +591,7 @@ class AsyncClient:
                 prune=prune,
                 ctx_simp=ctx_simp,
                 lift_bool=_lift_bool_to_pb(lift_bool),
+                algorithm=_decomp_algorithm_to_pb(algorithm),
                 timeout=timeout,
                 string_results=string_results,
                 compute_timeout=compute_timeout,
@@ -1927,6 +1932,37 @@ def lift_bool_of_lib(x: lib.Common_Decomp_lift_bool) -> LiftBool:
         case lib.Common_Decomp_lift_bool_All():
             return LiftBool.ALL
 
+class DecompAlgorithm(StrEnum):
+    EAGER = "eager"
+    """The default"""
+    LAZY = "lazy"
+    """A highly experimental algorithm"""
+    ENUMERATIVE = "enumerative"
+    """A variation on Eager that often performs better"""
+
+
+def _decomp_algorithm_to_pb(x: DecompAlgorithm | None) -> simple_api_pb2.DecompAlgorithm | None:
+    """`x` as the protobuf enum that requests take"""
+    match x:
+        case None:
+            return None
+        case DecompAlgorithm.EAGER:
+            return simple_api_pb2.Eager
+        case DecompAlgorithm.LAZY:
+            return simple_api_pb2.Lazy
+        case DecompAlgorithm.ENUMERATIVE:
+            return simple_api_pb2.Enumerative
+
+
+def decomp_algorithm_of_lib(x: lib.Common_Decomp_algorithm) -> DecompAlgorithm:
+    match x:
+        case lib.Common_Decomp_algorithm_Eager():
+            return DecompAlgorithm.EAGER
+        case lib.Common_Decomp_algorithm_Lazy():
+            return DecompAlgorithm.LAZY
+        case lib.Common_Decomp_algorithm_Enumerative():
+            return DecompAlgorithm.ENUMERATIVE
+
 
 class EnumerationStyle(StrEnum):
     ADDITIVE = "additive"
@@ -1964,6 +2000,8 @@ class DecompositionRequest:
         """How Boolean subterms are lifted into region constraints"""
         prune: bool
         """Whether to prune infeasible regions"""
+        algorithm: DecompAlgorithm | None
+        """The algorithm to use to compute the decomposition"""
         _raw: lib.Tasks_Decomp_task_Mir_decomp = field(repr=False, compare=False)
 
         def __str__(self) -> str:
@@ -2108,6 +2146,7 @@ def decomp_request_of_lib(
                 rule_specs=frozenset(Uid(u) for u in a.rule_specs),
                 ctx_simp=a.ctx_simp,
                 lift_bool=lift_bool_of_lib(a.lift_bool),
+                algorithm=None if a.algorithm is None else decomp_algorithm_of_lib(a.algorithm),
                 prune=a.prune,
                 _raw=d,
             )

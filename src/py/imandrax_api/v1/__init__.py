@@ -256,6 +256,7 @@ class Client:
         prune: Optional[bool] = None,
         ctx_simp: Optional[bool] = None,
         lift_bool: Optional[simple_api_pb2.LiftBool] = None,
+        algorithm: Optional[simple_api_pb2.DecompAlgorithm] = None,
         timeout: Optional[float] = None,
         string_results: Optional[bool] = None,
         compute_timeout: Optional[int] = None,
@@ -275,6 +276,7 @@ class Client:
             basis=basis,
             rule_specs=rule_specs,
             lift_bool=lift_bool,
+            algorithm=algorithm,
             session=self._sesh,
         )
         # If None, keep it as unset

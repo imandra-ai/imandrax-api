@@ -69,6 +69,12 @@ enum LiftBool {
   All = 3;
 }
 
+enum DecompAlgorithm {
+  Eager = 0; // 0 is the default
+  Lazy = 1;
+  Enumerative = 2;
+}
+
 message DecomposeReq {
   imandrax.session.Session session = 1;
 
@@ -91,6 +97,8 @@ message DecomposeReq {
   optional bool string_results = 9;
 
   optional int32 timeout = 10;
+
+  optional DecompAlgorithm algorithm = 11;
 }
 
 /// More detailed decompose task
@@ -111,6 +119,8 @@ message DecomposeReqFull {
     optional bool ctx_simp = 7;
 
     optional LiftBool lift_bool = 8;
+
+    optional DecompAlgorithm algorithm = 9;
   }
 
   message Prune { Decomp d = 1; }
