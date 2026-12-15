@@ -47,7 +47,9 @@ class AsyncClient:
 
     def _ctx(self) -> Context:
         if self._closed:
-            raise ClientClosedError("the client is closed; use it inside its `async with` block")
+            raise ClientClosedError(
+                "the client is closed; use it inside its `async with` block"
+            )
         return self.mk_context()
 
     def __init__(
@@ -159,7 +161,9 @@ class AsyncClient:
                 except Exception as e:
                     if exc_type is not None:
                         # the body already failed; propagate its error by returning
-                        exc_val.add_note(f"also failed to end session {self._sesh.id}: {e!r}")
+                        exc_val.add_note(
+                            f"also failed to end session {self._sesh.id}: {e!r}"
+                        )
                     elif isinstance(e, TwirpServerException):
                         raise EndSessionError(self._sesh.id) from e
                     else:
@@ -198,7 +202,9 @@ class AsyncClient:
                 names are matched under `anonymous`.
         """
         timeout = timeout or self._timeout
-        req = simple_api_pb2.EvalSrcReq(src=src, session=self._sesh, task_filter=task_filter)
+        req = simple_api_pb2.EvalSrcReq(
+            src=src, session=self._sesh, task_filter=task_filter
+        )
         # If None, keep it as unset
         if async_only is not None:
             req.async_only = async_only
@@ -303,7 +309,9 @@ class AsyncClient:
         timeout = timeout or self._timeout
         return await self._client.verify_src(
             ctx=self._ctx(),
-            request=simple_api_pb2.VerifySrcReq(src=src, session=self._sesh, hints=hints),
+            request=simple_api_pb2.VerifySrcReq(
+                src=src, session=self._sesh, hints=hints
+            ),
             timeout=timeout,
         )
 
@@ -316,7 +324,9 @@ class AsyncClient:
         timeout = timeout or self._timeout
         return await self._client.verify_name(
             ctx=self._ctx(),
-            request=simple_api_pb2.VerifyNameReq(name=name, session=self._sesh, hints=hints),
+            request=simple_api_pb2.VerifyNameReq(
+                name=name, session=self._sesh, hints=hints
+            ),
             timeout=timeout,
         )
 
@@ -329,7 +339,9 @@ class AsyncClient:
         timeout = timeout or self._timeout
         return await self._client.instance_src(
             ctx=self._ctx(),
-            request=simple_api_pb2.InstanceSrcReq(src=src, session=self._sesh, hints=hints),
+            request=simple_api_pb2.InstanceSrcReq(
+                src=src, session=self._sesh, hints=hints
+            ),
             timeout=timeout,
         )
 
@@ -342,7 +354,9 @@ class AsyncClient:
         timeout = timeout or self._timeout
         return await self._client.instance_name(
             ctx=self._ctx(),
-            request=simple_api_pb2.InstanceNameReq(name=name, session=self._sesh, hints=hints),
+            request=simple_api_pb2.InstanceNameReq(
+                name=name, session=self._sesh, hints=hints
+            ),
             timeout=timeout,
         )
 
@@ -420,7 +434,9 @@ class AsyncClient:
         timeout = timeout or self._timeout
         return await self._client.get_decls(
             ctx=self._ctx(),
-            request=simple_api_pb2.GetDeclsReq(session=self._sesh, name=names, str=include_str),
+            request=simple_api_pb2.GetDeclsReq(
+                session=self._sesh, name=names, str=include_str
+            ),
             timeout=timeout,
         )
 
@@ -467,7 +483,9 @@ class AsyncClient:
         timeout = timeout or self._timeout
         return await self._api_client.eval_code_snippet(
             ctx=self._ctx(),
-            request=api_pb2.CodeSnippet(session=self._sesh, code=code, task_filter=task_filter),
+            request=api_pb2.CodeSnippet(
+                session=self._sesh, code=code, task_filter=task_filter
+            ),
             timeout=timeout,
         )
 
@@ -535,7 +553,9 @@ class AsyncClient:
             timeout=timeout,
         )
 
-    async def cancel_task(self, tid: task_pb2.TaskID, timeout: Optional[float] = None) -> None:
+    async def cancel_task(
+        self, tid: task_pb2.TaskID, timeout: Optional[float] = None
+    ) -> None:
         timeout = timeout or self._timeout
         await self._client.cancel_task(
             ctx=self._ctx(),
@@ -562,7 +582,9 @@ class AsyncClient:
     # Service System
     # ====================
 
-    async def version(self, timeout: Optional[float] = None) -> system_pb2.VersionResponse:
+    async def version(
+        self, timeout: Optional[float] = None
+    ) -> system_pb2.VersionResponse:
         timeout = timeout or self._timeout
         return await self._system_client.version(
             ctx=self._ctx(),
@@ -578,7 +600,9 @@ class AsyncClient:
             timeout=timeout,
         )
 
-    async def release_memory(self, timeout: Optional[float] = None) -> system_pb2.Gc_stats:
+    async def release_memory(
+        self, timeout: Optional[float] = None
+    ) -> system_pb2.Gc_stats:
         timeout = timeout or self._timeout
         return await self._system_client.release_memory(
             ctx=self._ctx(),

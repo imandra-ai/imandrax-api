@@ -79,7 +79,9 @@ def merge(d1: Decomp, d2: Decomp) -> Decomp:
 
 def compound_merge(d1: Decomp, d2: Decomp) -> Decomp:
     """Compound-merge two decompositions."""
-    return Decomp(compound_merge=simple_api_pb2.DecomposeReqFull.CompoundMerge(d1=d1, d2=d2))
+    return Decomp(
+        compound_merge=simple_api_pb2.DecomposeReqFull.CompoundMerge(d1=d1, d2=d2)
+    )
 
 
 def prune(d: Decomp) -> Decomp:
@@ -107,7 +109,8 @@ def let(bindings: list[tuple[str, Decomp]], and_then: Decomp) -> Decomp:
     return Decomp(
         set=simple_api_pb2.DecomposeReqFull.LocalVarLet(
             bindings=[
-                simple_api_pb2.DecomposeReqFull.LocalVarBinding(name=n, d=d) for (n, d) in bindings
+                simple_api_pb2.DecomposeReqFull.LocalVarBinding(name=n, d=d)
+                for (n, d) in bindings
             ],
             and_then=and_then,
         )
