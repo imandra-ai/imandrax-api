@@ -9,12 +9,22 @@ from . import errors
 
 
 class TwirpServerException(HTTPException):
+    """A failed Twirp RPC call, with or without a reply (e.g. a timeout)
+
+    Attributes:
+        code: Twirp error code.
+        message: Error message.
+        meta: Extra details.
+        status: HTTP status of the reply, `None` if none.
+    """
+
     def __init__(
         self,
         *,
         code: str,
         message: str,
         meta: Mapping[str, str] | None = None,
+        status: int | None = None,
     ) -> None:
         try:
             self._code = errors.Errors(code)
@@ -22,6 +32,7 @@ class TwirpServerException(HTTPException):
             self._code = errors.Errors.Unknown
         self._message = message
         self._meta = dict(meta or {})
+        self._status = status
         super().__init__(message, self._meta)
 
     @property
@@ -35,6 +46,11 @@ class TwirpServerException(HTTPException):
     @property
     def meta(self) -> dict[str, str]:
         return self._meta
+
+    @property
+    def status(self) -> int | None:
+        """The HTTP status of the reply, `None` when there was no reply"""
+        return self._status
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -111,7 +127,7 @@ def twirp_error_from_intermediary(
         message = f'Error from intermediary with HTTP status code {status} "{reason}"'
         meta["body"] = body
 
-    return TwirpServerException(code=code, message=message, meta=meta)
+    return TwirpServerException(code=code, message=message, meta=meta, status=status)
 
 
 def twirp_error_of_response(
@@ -153,6 +169,7 @@ def twirp_error_of_response(
                     message=msg if isinstance(msg, str) else "",
                     # the spec says `meta` values are strings
                     meta={str(k): str(v) for k, v in meta.items()},
+                    status=status,
                 )
     return twirp_error_from_intermediary(status, reason, headers, text)
 
@@ -182,6 +199,7 @@ def decode_response[M: Message](
         raise TwirpServerException(
             code=errors.Errors.Internal,
             message=f"reply to a protobuf request has Content-Type {content_type!r}",
+            status=200,
         )
     response = response_obj()
     try:
@@ -190,5 +208,6 @@ def decode_response[M: Message](
         raise TwirpServerException(
             code=errors.Errors.Internal,
             message=f"reply does not decode as {response_obj.__name__}: {e}",
+            status=200,
         ) from e
     return response
