@@ -55,7 +55,10 @@ class StubServer(ThreadingHTTPServer):
         headers: dict[str, str] | None = None,
         delay: float = 0,
     ) -> None:
-        """Send this reply to every request from now on, after `delay` seconds"""
+        """Send this reply to every request from now on, after `delay` seconds
+
+        `Content-Length` is the body's length, unless `headers` gives one.
+        """
         self.reply = (status, body, headers or {}, delay)
 
     @property
@@ -74,7 +77,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         for k, v in headers.items():
             self.send_header(k, v)
-        self.send_header("Content-Length", str(len(body)))
+        if "content-length" not in (k.lower() for k in headers):
+            self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 

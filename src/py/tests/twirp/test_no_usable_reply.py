@@ -40,6 +40,13 @@ def test_timeout(server: StubServer, call: CallRpc) -> None:
     assert code_of(call, server.url, timeout=0.1) == "deadline_exceeded"
 
 
+def test_cut_off_body(server: StubServer, call: CallRpc) -> None:
+    """A 200 whose body ends before its `Content-Length`: the connection broke"""
+    body = StringValue(value="fine").SerializeToString()
+    server.set_reply(200, body, PROTOBUF | {"Content-Length": str(len(body) + 100)})
+    assert code_of(call, server.url) == "unavailable"
+
+
 def test_connection_refused(call: CallRpc) -> None:
     assert code_of(call, "http://127.0.0.1:1") == "unavailable"
 
