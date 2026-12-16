@@ -9,7 +9,7 @@ import json
 from typing import Any
 
 import pytest
-from stub_server import Call, StubServer
+from stub_server import CallRpc, StubServer
 
 from imandrax_api.twirp.exceptions import TwirpServerException
 
@@ -36,7 +36,7 @@ SPEC_CODES = {
 """Every Twirp error code and its HTTP status, copied from the spec"""
 
 
-def error_of(server: StubServer, call: Call, status: int, err: dict[str, Any]):
+def error_of(server: StubServer, call: CallRpc, status: int, err: dict[str, Any]):
     """The exception for a Twirp error `err` sent with HTTP status `status`"""
     server.set_reply(
         status, json.dumps(err).encode(), {"Content-Type": "application/json"}
@@ -47,13 +47,15 @@ def error_of(server: StubServer, call: Call, status: int, err: dict[str, Any]):
 
 
 @pytest.mark.parametrize(("code", "status"), SPEC_CODES.items())
-def test_code_and_msg(server: StubServer, call: Call, code: str, status: int) -> None:
+def test_code_and_msg(
+    server: StubServer, call: CallRpc, code: str, status: int
+) -> None:
     e = error_of(server, call, status, {"code": code, "msg": "what went wrong"})
     assert e.code == code
     assert e.message == "what went wrong"
 
 
-def test_meta(server: StubServer, call: Call) -> None:
+def test_meta(server: StubServer, call: CallRpc) -> None:
     meta = {"target": "Balrog", "power": "999"}
     e = error_of(
         server, call, 403, {"code": "permission_denied", "msg": "", "meta": meta}
@@ -61,7 +63,7 @@ def test_meta(server: StubServer, call: Call) -> None:
     assert e.meta == meta
 
 
-def test_no_meta(server: StubServer, call: Call) -> None:
+def test_no_meta(server: StubServer, call: CallRpc) -> None:
     """`meta` is optional; without one, there is no metadata"""
     e = error_of(server, call, 404, {"code": "not_found", "msg": ""})
     assert e.meta == {}

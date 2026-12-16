@@ -8,7 +8,7 @@ https://twitchtv.github.io/twirp/docs/errors.html#http-errors-from-intermediary-
 # pyright: reportUnknownMemberType=false
 
 import pytest
-from stub_server import Call, StubServer
+from stub_server import CallRpc, StubServer
 
 from imandrax_api.twirp.exceptions import TwirpServerException
 
@@ -36,7 +36,7 @@ BODIES = {
 @pytest.mark.parametrize("kind", BODIES)
 @pytest.mark.parametrize(("status", "code"), GUIDE_CODES.items())
 def test_code_from_status(
-    server: StubServer, call: Call, status: int, code: str, kind: str
+    server: StubServer, call: CallRpc, status: int, code: str, kind: str
 ) -> None:
     body, content_type = BODIES[kind]
     server.set_reply(status, body, {"Content-Type": content_type})
@@ -48,7 +48,7 @@ def test_code_from_status(
     assert e.value.meta["body"] == body.decode()
 
 
-def test_redirect(server: StubServer, call: Call) -> None:
+def test_redirect(server: StubServer, call: CallRpc) -> None:
     """A 3xx is `internal`, with the `Location` in `meta`
 
     To see the 3xx at all, the client must not follow it: Twirp uses POST, which should not
@@ -60,4 +60,4 @@ def test_redirect(server: StubServer, call: Call) -> None:
         call(server.url)
     assert e.value.code == "internal"
     assert e.value.meta["location"] == location
-    assert server.hits == 1
+    assert len(server.received) == 1

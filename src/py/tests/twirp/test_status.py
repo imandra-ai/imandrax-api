@@ -8,32 +8,32 @@ It is `None` when there was no reply.
 import json
 
 import pytest
-from stub_server import Call, StubServer
+from stub_server import CallRpc, StubServer
 
 from imandrax_api.twirp.exceptions import TwirpServerException
 
 
-def status_of(call: Call, url: str) -> int | None:
+def status_of(call: CallRpc, url: str) -> int | None:
     with pytest.raises(TwirpServerException) as e:
         call(url)
     return e.value.status
 
 
-def test_twirp_error(server: StubServer, call: Call) -> None:
+def test_twirp_error(server: StubServer, call: CallRpc) -> None:
     body = json.dumps({"code": "not_found", "msg": ""}).encode()
     server.set_reply(404, body, {"Content-Type": "application/json"})
     assert status_of(call, server.url) == 404
 
 
-def test_intermediary(server: StubServer, call: Call) -> None:
+def test_intermediary(server: StubServer, call: CallRpc) -> None:
     server.set_reply(502, b"<html>Bad Gateway</html>", {"Content-Type": "text/html"})
     assert status_of(call, server.url) == 502
 
 
-def test_undecodable_200(server: StubServer, call: Call) -> None:
+def test_undecodable_200(server: StubServer, call: CallRpc) -> None:
     server.set_reply(200, b"\xff\xff\xff\xff")
     assert status_of(call, server.url) == 200
 
 
-def test_no_reply(call: Call) -> None:
+def test_no_reply(call: CallRpc) -> None:
     assert status_of(call, "http://127.0.0.1:1") is None

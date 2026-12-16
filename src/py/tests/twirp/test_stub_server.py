@@ -1,4 +1,4 @@
-"""The stub server sends the reply it was told to, to any request
+"""The stub server sends the reply it was told to, to any request, and records the request
 
 Checked with plain `requests`, so a failure in the other tests is the client's, not the stub's.
 """
@@ -18,4 +18,13 @@ def test_set_reply(server: StubServer) -> None:
         assert resp.status_code == 418
         assert resp.headers["X-Teapot"] == "yes"
         assert resp.content == b"short and stout"
-    assert server.hits == 2
+    assert [r.path for r in server.received] == ["/", "/any/rpc"]
+
+
+def test_received(server: StubServer) -> None:
+    server.set_reply(200)
+    requests.post(server.url + "/a/b", data=b"payload", headers={"X-Thing": "1"})
+    [req] = server.received
+    assert req.path == "/a/b"
+    assert req.headers["x-thing"] == "1"
+    assert req.body == b"payload"
