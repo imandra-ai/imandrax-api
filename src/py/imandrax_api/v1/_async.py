@@ -19,13 +19,13 @@ from ..bindings import (
     utils_pb2,
 )
 from ..twirp.context import Context
-from ..twirp.errors import Errors
 from ..twirp.exceptions import TwirpServerException
 from . import decomp
 from ._common import (
     ClientClosedError,
     check_timeout,
     EndSessionError,
+    api_version_error,
     is_session_not_found,
     mk_context,
     url_prod,
@@ -105,22 +105,8 @@ class AsyncClient:
         # Guard against session creation failures to avoid leaking the HTTP transport
         try:
             if self._session_id is None:
-                try:
-                    session = await self._client.create_session(
-                        ctx=self._ctx(),
-                        request=simple_api_pb2.SessionCreateReq(
-                            api_version=api_types_version.api_types_version
-                        ),
-                    )
-                    self._sesh = session
-                    self._session_id = self._sesh.id
-                except TwirpServerException as ex:
-                    if ex.code == Errors.InvalidArgument:
-                        raise Exception(
-                            "API version mismatch. Try upgrading the imandrax-api package."
-                        ) from ex
-                    else:
-                        raise ex
+                self._sesh = await self._create_session()
+                self._session_id = self._sesh.id
             else:
                 self._sesh = session_pb2.Session(id=self._session_id)
                 try:
@@ -133,13 +119,10 @@ class AsyncClient:
                     )
                 except TwirpServerException as ex:
                     if is_session_not_found(ex) and self._create_if_not_found:
-                        self._sesh = await self._client.create_session(
-                            ctx=self._ctx(),
-                            request=simple_api_pb2.SessionCreateReq(
-                                api_version=api_types_version.api_types_version
-                            ),
-                        )
+                        self._sesh = await self._create_session()
                         self._session_id = self._sesh.id
+                    elif (err := api_version_error(ex)) is not None:
+                        raise err from ex
                     else:
                         raise
         except BaseException:
@@ -147,6 +130,19 @@ class AsyncClient:
             self._closed = True
             raise
         return self
+
+    async def _create_session(self) -> session_pb2.Session:
+        try:
+            return await self._client.create_session(
+                ctx=self._ctx(),
+                request=simple_api_pb2.SessionCreateReq(
+                    api_version=api_types_version.api_types_version
+                ),
+            )
+        except TwirpServerException as ex:
+            if (err := api_version_error(ex)) is not None:
+                raise err from ex
+            raise
 
     async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         if self._closed:

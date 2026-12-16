@@ -7,6 +7,7 @@ proofs and reports inside them.
 
 from ..v1 import url_dev, url_prod
 from .errors import (
+    ApiVersionMismatchError,
     ClientClosedError,
     ClientGoneError,
     EndSessionError,
@@ -20,6 +21,7 @@ from .errors import (
 from .interface import AsyncClient, Client
 
 __all__ = [
+    "ApiVersionMismatchError",
     "AsyncClient",
     "Client",
     "ClientClosedError",

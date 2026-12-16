@@ -1,5 +1,6 @@
 """Client errors and timeouts, against a local stand-in server
 
+- A session request rejected for its API version raises `ApiVersionMismatchError` (spec 4.2).
 - `status` takes a timeout, like every other call.
 - An invalid timeout is the caller's error, raised before any request (spec 4.6).
 - The client's errors derive from `ImandraXError`.
@@ -8,6 +9,7 @@
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false
 
 import asyncio
+import json
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -80,6 +82,15 @@ def ok(msg: Any, delay: float = 0) -> Route:
     return route
 
 
+def twirp_error(status: int, code: str, msg: str) -> Route:
+    body = json.dumps({"code": code, "msg": msg}).encode()
+    return lambda: (status, {"Content-Type": "application/json"}, body)
+
+
+def raw(status: int, body: bytes, headers: dict[str, str] | None = None) -> Route:
+    return lambda: (status, headers or {}, body)
+
+
 def connect(cls: Any, url: str, status_timeout: Any = 0.1, **kwargs: Any) -> Any:
     """Connect a client of class `cls` and close it, returning what `status` gives"""
     if cls in (v1.Client, v2.Client):
@@ -103,6 +114,51 @@ clients = pytest.mark.parametrize(
 def serve_session(server: _Server) -> None:
     server.routes["create_session"] = ok(session_pb2.Session(id="s"))
     server.routes["end_session"] = ok(utils_pb2.Empty())
+
+
+@clients
+def test_version_mismatch_on_create(server: _Server, cls: Any) -> None:
+    server.routes["create_session"] = twirp_error(
+        400, "invalid_argument", "bad version"
+    )
+    with pytest.raises(v2.ApiVersionMismatchError, match="upgrading") as e:
+        connect(cls, url_of(server))
+    assert isinstance(e.value, v2.ImandraXError)
+    assert isinstance(e.value.__cause__, TwirpServerException)
+
+
+@clients
+def test_version_mismatch_on_open(server: _Server, cls: Any) -> None:
+    server.routes["open_session"] = twirp_error(400, "invalid_argument", "bad version")
+    with pytest.raises(v2.ApiVersionMismatchError):
+        connect(cls, url_of(server), session_id="s")
+
+
+@clients
+@pytest.mark.parametrize(
+    "kwargs",
+    [{}, {"session_id": "s"}, {"session_id": "s", "create_if_not_found": True}],
+    ids=["create", "open", "open-or-create"],
+)
+def test_version_mismatch_from_gateway(
+    server: _Server, cls: Any, kwargs: dict[str, Any]
+) -> None:
+    """The deployed gateway answers an API version it has no server for with a bare 404"""
+    for method in ("create_session", "open_session"):
+        server.routes[method] = raw(404, b"fault filter abort")
+    with pytest.raises(v2.ApiVersionMismatchError, match="check the URL") as e:
+        connect(cls, url_of(server), **kwargs)
+    assert isinstance(e.value.__cause__, TwirpServerException)
+    assert e.value.__cause__.code == Errors.BadRoute
+
+
+@clients
+def test_gateway_404_elsewhere_is_not_a_mismatch(server: _Server, cls: Any) -> None:
+    serve_session(server)
+    server.routes["status"] = raw(404, b"fault filter abort")
+    with pytest.raises(TwirpServerException) as e:
+        connect(cls, url_of(server))
+    assert e.value.code == Errors.BadRoute
 
 
 invalid_timeouts = pytest.mark.parametrize(

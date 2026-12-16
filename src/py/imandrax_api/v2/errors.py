@@ -6,12 +6,13 @@ from typing import TYPE_CHECKING
 
 from .._errors import ImandraXError
 from ..twirp.exceptions import TwirpServerException
-from ..v1._common import ClientClosedError, EndSessionError
+from ..v1._common import ApiVersionMismatchError, ClientClosedError, EndSessionError
 
 if TYPE_CHECKING:
     from .interface import Error, ErrorCore, Task
 
 __all__ = [
+    "ApiVersionMismatchError",
     "ClientClosedError",
     "ClientGoneError",
     "EndSessionError",
