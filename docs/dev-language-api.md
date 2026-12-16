@@ -693,7 +693,7 @@ OCaml defines the types and is the server's own language, so it has no column.
 | Feature                                   | Python | TypeScript | Rust |
 | ----------------------------------------- | ------ | ---------- | ---- |
 | Protobuf messages (2.1)                   | ✓      | ✓          | ✗    |
-| Twirp RPC layer (2.1)                     | ◐      | ✓          | n/a  |
+| Twirp RPC layer (2.1)                     | ✓      | ✓          | n/a  |
 | Lib types from `genbindings` (2.2)        | ✓      | ✓          | ✓    |
 | Twine decoder, conformance adapter (2.4)  | ✓      | ✓          | ◐    |
 | `x-api-version` header (2.5)              | ✓      | ✓          | n/a  |
@@ -717,8 +717,6 @@ OCaml defines the types and is the server's own language, so it has no column.
 
 Partial support (◐):
 
-- Twirp RPC layer, Python: the Twirp code of an error reply is not read (it is always `unknown`),
-  and redirects are followed instead of reported as errors.
 - Connecting, Python: an API version mismatch is not detected. TypeScript: it is detected only from
   an `invalid_argument` reply to `create_session`, but the server answers an unknown version with
   an HTTP 404 (`bad_route` from an intermediary), on every call.

@@ -136,10 +136,6 @@ def test_ok(server: _Server, is_async: bool) -> None:
     assert status_rpc(url_of(server), is_async) == "fine"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="not yet: the code is read from the HTTP status, so it is `unknown`",
-)
 @both
 def test_twirp_json_error(server: _Server, is_async: bool) -> None:
     server.routes["status"] = twirp_error(404, "not_found", "no such thing")
@@ -150,10 +146,6 @@ def test_twirp_json_error(server: _Server, is_async: bool) -> None:
     assert e.value.meta["body"] == {"code": "not_found", "msg": "no such thing"}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="not yet: the code is read from the HTTP status, and `Errors.DataLoss` is `data_loss`",
-)
 @both
 def test_dataloss_code(server: _Server, is_async: bool) -> None:
     server.routes["status"] = twirp_error(500, "dataloss", "lost")
@@ -176,7 +168,6 @@ def test_intermediary_error(server: _Server, is_async: bool) -> None:
     [(twirp_error(404, "not_found", "no"), 404), (raw(503, b"down"), 503)],
     ids=["twirp", "intermediary"],
 )
-@pytest.mark.xfail(strict=True, reason="not yet: the error has no `status`")
 def test_http_status(
     server: _Server, is_async: bool, route: Route, status: int
 ) -> None:
@@ -187,7 +178,6 @@ def test_http_status(
     assert e.value.status == status
 
 
-@pytest.mark.xfail(strict=True, reason="not yet: redirects are followed")
 @both
 def test_redirect_is_not_followed(server: _Server, is_async: bool) -> None:
     url = url_of(server)
@@ -199,7 +189,6 @@ def test_redirect_is_not_followed(server: _Server, is_async: bool) -> None:
     assert len(server.hits) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="not yet: a raw `DecodeError` escapes")
 @both
 def test_undecodable_reply(server: _Server, is_async: bool) -> None:
     server.routes["status"] = raw(200, b"\xff\xff\xff\xff")
@@ -216,29 +205,13 @@ def test_timeout(server: _Server, is_async: bool) -> None:
     assert e.value.code == Errors.DeadlineExceeded
 
 
-@pytest.mark.parametrize(
-    "is_async",
-    [
-        False,
-        pytest.param(
-            True,
-            marks=pytest.mark.xfail(
-                strict=True, reason="not yet: `ClientConnectorError` escapes"
-            ),
-        ),
-    ],
-    ids=["sync", "async"],
-)
+@both
 def test_connection_refused(is_async: bool) -> None:
     with pytest.raises(TwirpServerException) as e:
         status_rpc("http://127.0.0.1:1", is_async)
     assert e.value.code == Errors.Unavailable
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="not yet: `ChunkedEncodingError` and `ClientPayloadError` escape",
-)
 @both
 def test_cut_off_body(server: _Server, is_async: bool) -> None:
     """A 200 reply whose body ends before its `Content-Length` is a network failure"""
