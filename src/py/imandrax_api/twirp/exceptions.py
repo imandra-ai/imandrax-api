@@ -9,11 +9,13 @@ try:
 except ImportError:
     import json
 
+from .._errors import ImandraXError
 from . import errors
 
 
+class TwirpServerException(ImandraXError, httplib.HTTPException):
+    """An RPC failed: the server answered with a Twirp error, or there was no usable answer"""
 
-class TwirpServerException(httplib.HTTPException):
     def __init__(self, *, code, message, meta={}):
         try:
             self._code = errors.Errors(code)
