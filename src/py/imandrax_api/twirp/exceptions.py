@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 from collections.abc import Mapping
 from http.client import HTTPException
@@ -63,7 +65,7 @@ class TwirpServerException(HTTPException):
         return json.dumps(self.to_dict()).encode("utf-8")
 
     @staticmethod
-    def from_json(err_dict: Mapping[str, Any]) -> "TwirpServerException":
+    def from_json(err_dict: Mapping[str, Any]) -> TwirpServerException:
         return TwirpServerException(
             code=err_dict.get("code", errors.Errors.Unknown),
             message=err_dict.get("msg", ""),
