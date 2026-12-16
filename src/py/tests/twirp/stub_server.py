@@ -1,7 +1,11 @@
-"""A stub Twirp server, and the generated Twirp client that calls it
+"""A stub HTTP server, and a client shaped like a generated Twirp client to call it
 
-- `StubServer` answers every request as its last `answer(...)` says, whatever the request.
-- `call_sync` and `call_async` call the `status` RPC, which returns a `StringMsg`.
+- Server: `StubServer` is a plain HTTP server with no Twirp service or RPCs. It answers every
+  POST, whatever its path or body, with the reply its last `set_reply(...)` gave.
+- Client helpers: `StubClient` and `AsyncStubClient` have one made-up RPC, `call`, built the way
+  generated clients build theirs: on `TwirpClient._make_request` (or the async one), the code
+  under test. They do not depend on any actual RPCs or messages, only protobuf's built-in
+  `Empty` (in) and `StringValue` (out).
 """
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false
 
@@ -11,28 +15,34 @@ import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 
 import aiohttp
 import requests
+from google.protobuf.empty_pb2 import Empty
+from google.protobuf.wrappers_pb2 import StringValue
 
-from imandrax_api.bindings import simple_api_twirp, simple_api_twirp_async, utils_pb2
+from imandrax_api.twirp.async_client import AsyncTwirpClient
+from imandrax_api.twirp.client import TwirpClient
 from imandrax_api.twirp.context import Context
 
 
 class StubServer(ThreadingHTTPServer):
+    """Answers every POST with the canned reply; it never reads the path or the body"""
+
     daemon_threads = True
     reply: tuple[int, bytes, dict[str, str], float]
     hits: int = 0
     """How many requests it got"""
 
-    def answer(
+    def set_reply(
         self,
         status: int,
         body: bytes = b"",
         headers: dict[str, str] | None = None,
         delay: float = 0,
     ) -> None:
-        """Answer every request with this reply, after `delay` seconds"""
+        """Send this reply to every request from now on, after `delay` seconds"""
         self.reply = (status, body, headers or {}, delay)
 
     @property
@@ -72,30 +82,63 @@ def serve() -> Generator[StubServer]:
         srv.server_close()
 
 
+# Client helpers
+# ==============
+
+RPC_PATH = "/test.Stub/call"
+"""The made-up RPC's path; the stub answers any path the same"""
+
+
+class StubClient(TwirpClient):
+    def call(self, *, ctx: Context, request: Empty, **kwargs: Any) -> StringValue:
+        return self._make_request(
+            url=self._server_path_prefix + RPC_PATH,
+            ctx=ctx,
+            request=request,
+            response_obj=StringValue,
+            **kwargs,
+        )
+
+
+class AsyncStubClient(AsyncTwirpClient):
+    async def call(self, *, ctx: Context, request: Empty, **kwargs: Any) -> StringValue:
+        return await self._make_request(
+            url=self._server_path_prefix + RPC_PATH,
+            ctx=ctx,
+            request=request,
+            response_obj=StringValue,
+            **kwargs,
+        )
+
+
 Call = Callable[..., str]
-"""`call(url, timeout=5)`: the `msg` of the `status` RPC's reply"""
+"""`call(url, timeout=5)`: call the made-up RPC at `url`, and return the `value` of the
+`StringValue` decoded from the reply"""
 
 
 def call_sync(url: str, timeout: float = 5) -> str:
-    client = simple_api_twirp.SimpleClient(
+    """`Call` with the sync client (uses `requests`)"""
+    client = StubClient(
         url,
         server_path_prefix="",
         session=requests.Session(),
         timeout=timeout,  # pyright: ignore[reportArgumentType]
     )
-    return client.status(ctx=Context(), request=utils_pb2.Empty()).msg
+    return client.call(ctx=Context(), request=Empty()).value
 
 
 def call_async(url: str, timeout: float = 5) -> str:
+    """`Call` with the async client (uses `aiohttp`)"""
+
     async def go() -> str:
         async with aiohttp.ClientSession() as session:
-            client = simple_api_twirp_async.AsyncSimpleClient(
+            client = AsyncStubClient(
                 url,
                 server_path_prefix="",
                 session=session,
                 timeout=timeout,  # pyright: ignore[reportArgumentType]
             )
-            res = await client.status(ctx=Context(), request=utils_pb2.Empty())
-            return res.msg
+            res = await client.call(ctx=Context(), request=Empty())
+            return res.value
 
     return asyncio.run(go())

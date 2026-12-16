@@ -7,8 +7,12 @@ import requests
 from stub_server import StubServer
 
 
-def test_answer(server: StubServer) -> None:
-    server.answer(418, b"short and stout", {"X-Teapot": "yes"})
+def test_set_reply(server: StubServer) -> None:
+    server.set_reply(
+        status=418,
+        body=b"short and stout",
+        headers={"X-Teapot": "yes"},
+    )
     for path in ["/", "/any/rpc"]:
         resp = requests.post(server.url + path, data=b"ignored", allow_redirects=False)
         assert resp.status_code == 418

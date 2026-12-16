@@ -12,7 +12,6 @@ from stub_server import Call, StubServer
 
 from imandrax_api.twirp.exceptions import TwirpServerException
 
-# The Twirp code for each HTTP status, as the guide lists them; any other status is `unknown`
 GUIDE_CODES = {
     400: "internal",
     401: "unauthenticated",
@@ -25,6 +24,7 @@ GUIDE_CODES = {
     500: "unknown",
     418: "unknown",
 }
+"""The Twirp code for each HTTP status, as the guide lists them; any other status is `unknown`"""
 
 BODIES = {
     "html": (b"<html>Bad Gateway</html>", "text/html"),
@@ -39,7 +39,7 @@ def test_code_from_status(
     server: StubServer, call: Call, status: int, code: str, kind: str
 ) -> None:
     body, content_type = BODIES[kind]
-    server.answer(status, body, {"Content-Type": content_type})
+    server.set_reply(status, body, {"Content-Type": content_type})
     with pytest.raises(TwirpServerException) as e:
         call(server.url)
     assert e.value.code == code
@@ -55,7 +55,7 @@ def test_redirect(server: StubServer, call: Call) -> None:
     redirect.
     """
     location = f"{server.url}/elsewhere"
-    server.answer(307, headers={"Location": location})
+    server.set_reply(307, headers={"Location": location})
     with pytest.raises(TwirpServerException) as e:
         call(server.url)
     assert e.value.code == "internal"

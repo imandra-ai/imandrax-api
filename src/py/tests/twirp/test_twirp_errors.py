@@ -13,7 +13,6 @@ from stub_server import Call, StubServer
 
 from imandrax_api.twirp.exceptions import TwirpServerException
 
-# Every Twirp error code and its HTTP status, as the spec lists them
 SPEC_CODES = {
     "canceled": 408,
     "unknown": 500,
@@ -34,11 +33,12 @@ SPEC_CODES = {
     "unavailable": 503,
     "dataloss": 500,
 }
+"""Every Twirp error code and its HTTP status, copied from the spec"""
 
 
 def error_of(server: StubServer, call: Call, status: int, err: dict[str, Any]):
     """The exception for a Twirp error `err` sent with HTTP status `status`"""
-    server.answer(
+    server.set_reply(
         status, json.dumps(err).encode(), {"Content-Type": "application/json"}
     )
     with pytest.raises(TwirpServerException) as e:

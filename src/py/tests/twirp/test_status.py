@@ -1,4 +1,4 @@
-"""Not in Twirp (our choice): `TwirpServerException.status` is the reply's HTTP status
+"""`TwirpServerException.status` is the reply's HTTP status
 
 It is `None` when there was no reply.
 """
@@ -21,17 +21,17 @@ def status_of(call: Call, url: str) -> int | None:
 
 def test_twirp_error(server: StubServer, call: Call) -> None:
     body = json.dumps({"code": "not_found", "msg": ""}).encode()
-    server.answer(404, body, {"Content-Type": "application/json"})
+    server.set_reply(404, body, {"Content-Type": "application/json"})
     assert status_of(call, server.url) == 404
 
 
 def test_intermediary(server: StubServer, call: Call) -> None:
-    server.answer(502, b"<html>Bad Gateway</html>", {"Content-Type": "text/html"})
+    server.set_reply(502, b"<html>Bad Gateway</html>", {"Content-Type": "text/html"})
     assert status_of(call, server.url) == 502
 
 
 def test_undecodable_200(server: StubServer, call: Call) -> None:
-    server.answer(200, b"\xff\xff\xff\xff")
+    server.set_reply(200, b"\xff\xff\xff\xff")
     assert status_of(call, server.url) == 200
 
 
