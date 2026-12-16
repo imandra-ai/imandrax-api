@@ -1,5 +1,4 @@
 import asyncio
-import json
 
 import aiohttp  # type: ignore[import-not-found]
 
@@ -29,6 +28,8 @@ class AsyncTwirpClient:
             headers.update(kwargs["headers"])
         kwargs["headers"] = headers
         kwargs["headers"]["Content-Type"] = "application/protobuf"
+        # don't follow redirects: a Twirp server never redirects, so a 3xx is reported as an error
+        kwargs["allow_redirects"] = False
 
         try:
             async with await self._session.post(
@@ -38,16 +39,9 @@ class AsyncTwirpClient:
                     response = response_obj()
                     response.ParseFromString(await resp.read())
                     return response
-                try:
-                    raise exceptions.TwirpServerException(
-                        code=resp.status,
-                        message=resp.reason,
-                        meta={"body": await resp.json()},
-                    )
-                except (aiohttp.ContentTypeError, json.JSONDecodeError):
-                    raise exceptions.twirp_error_from_intermediary(
-                        resp.status, resp.reason, resp.headers, await resp.text()
-                    ) from None
+                raise exceptions.twirp_error_of_response(
+                    resp.status, resp.reason, resp.headers, await resp.read()
+                )
         except asyncio.TimeoutError as e:
             raise exceptions.TwirpServerException(
                 code=errors.Errors.DeadlineExceeded,

@@ -23,6 +23,8 @@ class TwirpClient(object):
             headers.update(kwargs["headers"])
         kwargs["headers"] = headers
         kwargs["headers"]["Content-Type"] = "application/protobuf"
+        # don't follow redirects: a Twirp server never redirects, so a 3xx is reported as an error
+        kwargs["allow_redirects"] = False
         try:
             resp = self._session.post(
                 url=self._address + url, data=request.SerializeToString(), **kwargs
@@ -31,17 +33,9 @@ class TwirpClient(object):
                 response = response_obj()
                 response.ParseFromString(resp.content)
                 return response
-            try:
-                raise exceptions.TwirpServerException(
-                    code=resp.status_code, 
-                    message=resp.reason,
-                    meta={"body": resp.json()}
-                )
-            except requests.JSONDecodeError:
-                raise exceptions.twirp_error_from_intermediary(
-                    resp.status_code, resp.reason, resp.headers, resp.text
-                ) from None
-            # Todo: handle error
+            raise exceptions.twirp_error_of_response(
+                resp.status_code, resp.reason, resp.headers, resp.content
+            )
         except requests.exceptions.Timeout as e:
             raise exceptions.TwirpServerException(
                 code=errors.Errors.DeadlineExceeded,

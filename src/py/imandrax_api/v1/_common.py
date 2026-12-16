@@ -24,15 +24,16 @@ def mk_context() -> Context:
 
 
 def is_session_not_found(ex: TwirpServerException) -> bool:
+    """Whether `ex` says the session is missing or expired"""
     # TODO:
     # The server currently surfaces an expired/missing session as a generic
-    # internal error; the only stable signal is the substring in the body
-    # message. The phrasing differs between RPCs:
-    #   - SessionManager.open_session  -> "Unknown session"
+    # internal error; the only stable signal is the substring in the message.
+    # The phrasing has differed between RPCs and server versions:
+    #   - SessionManager.open_session  -> "InvalidSession" (prod v21.1, 2026-12-16);
+    #                                     "Unknown session" before
     #   - other session-bearing RPCs   -> "Session not found"
     # Replace with a typed code check once the server is updated.
-    body = (getattr(ex, "meta", None) or {}).get("body") or {}  # type: ignore
-    msg = body.get("msg") or ""  # type: ignore
+    msg: str = ex.message  # type: ignore
     return (
         "Session not found" in msg
         or "Unknown session" in msg

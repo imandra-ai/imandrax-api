@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 
 try:
     import http.client as httplib
@@ -74,9 +75,24 @@ def RequiredArgument(*, argument):
     )
 
 
-def twirp_error_from_intermediary(status, reason, headers, body):
-    # see https://twitchtv.github.io/twirp/docs/errors.html#http-errors-from-intermediary-proxies
-    meta = {
+def twirp_error_from_intermediary(
+    status: int, reason: str | None, headers: Mapping[str, str], body: str
+) -> TwirpServerException:
+    """Build the exception for an HTTP reply that is not a Twirp error, e.g. from a proxy.
+
+    The Twirp code is derived from the HTTP status, and `meta` records the original reply, as in
+    https://twitchtv.github.io/twirp/docs/errors.html#http-errors-from-intermediary-proxies.
+
+    Args:
+        status: HTTP status code.
+        reason: HTTP reason phrase, if any.
+        headers: Reply headers; only `Location` is read.
+        body: Reply body, decoded.
+
+    Returns:
+        `internal` for a redirect (3xx), else the guide's code for `status`.
+    """
+    meta: dict[str, str | None] = {
         'http_error_from_intermediary': 'true',
         'status_code': str(status),
     }
@@ -111,3 +127,40 @@ def twirp_error_from_intermediary(status, reason, headers, body):
         meta['body'] = body
 
     return TwirpServerException(code=code, message=message, meta=meta)
+
+
+def twirp_error_of_response(
+    status: int, reason: str | None, headers: Mapping[str, str], body: bytes
+) -> TwirpServerException:
+    """Build the exception for an HTTP reply other than 200.
+
+    A Twirp error is a JSON object with a string `code`, a `msg` and an optional `meta`
+    (https://twitchtv.github.io/twirp/docs/spec_v7.html#errors). Any other reply, e.g. from a
+    proxy, is an error from an intermediary, whatever its body.
+
+    A redirect (3xx) is also treated as an error from an intermediary, and not followed: a Twirp
+    server never redirects, and following one would resend the POST as a GET without its body.
+
+    Args:
+        status: HTTP status code.
+        reason: HTTP reason phrase, if any.
+        headers: Reply headers; only `Location` is read.
+        body: Reply body, raw.
+
+    Returns:
+        The Twirp error, else the error from `twirp_error_from_intermediary`.
+    """
+    text = body.decode(errors="replace")
+    if not 300 <= status < 400:
+        try:
+            err = json.loads(body)
+        except ValueError:
+            err = None
+        if isinstance(err, dict) and isinstance(err.get("code"), str):
+            meta = err.get("meta")
+            return TwirpServerException(
+                code=err["code"],
+                message=err.get("msg") or "",
+                meta=meta if isinstance(meta, dict) else {},
+            )
+    return twirp_error_from_intermediary(status, reason, headers, text)
