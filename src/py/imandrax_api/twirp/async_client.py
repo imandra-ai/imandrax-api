@@ -1,4 +1,3 @@
-import asyncio
 from typing import Any
 
 import aiohttp  # type: ignore[import-not-found]
@@ -54,7 +53,7 @@ class AsyncTwirpClient:
                 raise exceptions.twirp_error_of_response(
                     resp.status, resp.reason, resp.headers, await resp.read()
                 )
-        except asyncio.TimeoutError as e:
+        except TimeoutError as e:
             raise exceptions.TwirpServerException(
                 code=errors.Errors.DeadlineExceeded,
                 message=str(e) or "request timeout",

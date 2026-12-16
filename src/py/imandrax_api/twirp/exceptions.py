@@ -1,7 +1,7 @@
 import json
 from collections.abc import Mapping
 from http.client import HTTPException
-from typing import Any
+from typing import Any, cast
 
 from google.protobuf.message import DecodeError, Message
 
@@ -22,7 +22,7 @@ class TwirpServerException(HTTPException):
             self._code = errors.Errors.Unknown
         self._message = message
         self._meta = dict(meta or {})
-        super(TwirpServerException, self).__init__(message, self._meta)
+        super().__init__(message, self._meta)
 
     @property
     def code(self) -> errors.Errors:
@@ -37,7 +37,11 @@ class TwirpServerException(HTTPException):
         return self._meta
 
     def to_dict(self) -> dict[str, Any]:
-        return {"code": self._code.value, "msg": self._message, "meta": dict(self._meta)}
+        return {
+            "code": self._code.value,
+            "msg": self._message,
+            "meta": dict(self._meta),
+        }
 
     def to_json_bytes(self) -> bytes:
         return json.dumps(self.to_dict()).encode("utf-8")
@@ -54,7 +58,7 @@ class TwirpServerException(HTTPException):
 def InvalidArgument(*, argument: str, error: str) -> TwirpServerException:
     return TwirpServerException(
         code=errors.Errors.InvalidArgument,
-        message="{} {}".format(argument, error),
+        message=f"{argument} {error}",
         meta={"argument": argument},
     )
 
@@ -81,20 +85,16 @@ def twirp_error_from_intermediary(
         `internal` for a redirect (3xx), else the guide's code for `status`.
     """
     meta: dict[str, str] = {
-        'http_error_from_intermediary': 'true',
-        'status_code': str(status),
+        "http_error_from_intermediary": "true",
+        "status_code": str(status),
     }
 
     if 300 <= status < 400:
         # twirp uses POST which should not redirect
         code = errors.Errors.Internal
-        location = headers.get('location', '')
-        message = 'unexpected HTTP status code %d "%s" received, Location="%s"' % (
-            status,
-            reason,
-            location,
-        )
-        meta['location'] = location
+        location = headers.get("location", "")
+        message = f'unexpected HTTP status code {status} "{reason}" received, Location="{location}"'
+        meta["location"] = location
 
     else:
         code = {
@@ -108,11 +108,8 @@ def twirp_error_from_intermediary(
             504: errors.Errors.Unavailable,
         }.get(status, errors.Errors.Unknown)
 
-        message = 'Error from intermediary with HTTP status code %d "%s"' % (
-            status,
-            reason,
-        )
-        meta['body'] = body
+        message = f'Error from intermediary with HTTP status code {status} "{reason}"'
+        meta["body"] = body
 
     return TwirpServerException(code=code, message=message, meta=meta)
 
@@ -141,19 +138,22 @@ def twirp_error_of_response(
     text = body.decode(errors="replace")
     if not 300 <= status < 400:
         try:
-            err = json.loads(body)
+            err: object = json.loads(body)
         except ValueError:
             err = None
-        if isinstance(err, dict) and isinstance(err.get("code"), str):
-            meta = err.get("meta")
-            return TwirpServerException(
-                code=err["code"],
-                message=err.get("msg") or "",
-                # the spec says `meta` values are strings
-                meta={str(k): str(v) for k, v in meta.items()}
-                if isinstance(meta, dict)
-                else {},
-            )
+        if isinstance(err, dict):
+            err = cast(dict[str, object], err)
+            code, msg, meta = err.get("code"), err.get("msg"), err.get("meta")
+            if isinstance(code, str):
+                meta = (
+                    cast(dict[object, object], meta) if isinstance(meta, dict) else {}
+                )
+                return TwirpServerException(
+                    code=code,
+                    message=msg if isinstance(msg, str) else "",
+                    # the spec says `meta` values are strings
+                    meta={str(k): str(v) for k, v in meta.items()},
+                )
     return twirp_error_from_intermediary(status, reason, headers, text)
 
 
@@ -181,7 +181,7 @@ def decode_response[M: Message](
     if content_type.split(";")[0].strip().lower() != "application/protobuf":
         raise TwirpServerException(
             code=errors.Errors.Internal,
-            message="reply to a protobuf request has Content-Type %r" % content_type,
+            message=f"reply to a protobuf request has Content-Type {content_type!r}",
         )
     response = response_obj()
     try:
@@ -189,6 +189,6 @@ def decode_response[M: Message](
     except DecodeError as e:
         raise TwirpServerException(
             code=errors.Errors.Internal,
-            message="reply does not decode as %s: %s" % (response_obj.__name__, e),
+            message=f"reply does not decode as {response_obj.__name__}: {e}",
         ) from e
     return response

@@ -12,7 +12,8 @@ class TwirpClient:
         self,
         address: str,
         server_path_prefix: str,
-        session: requests.Session = requests.Session(),
+        # one session, made at import, shared by every client given none
+        session: requests.Session = requests.Session(),  # noqa: B008
         timeout: float = 5,
     ) -> None:
         self._address = address

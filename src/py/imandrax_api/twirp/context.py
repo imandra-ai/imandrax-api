@@ -4,9 +4,10 @@ from . import logging
 
 
 class Context:
-    """Context object for storing context information of 
+    """Context object for storing context information of
     request currently being processed.
     """
+
     def __init__(
         self, *args: Any, logger: Any = None, headers: dict[str, str] | None = None
     ) -> None:
@@ -14,7 +15,7 @@ class Context:
 
         Keyword arguments:
         logger: Logger that will be used for logging.
-        headers: Headers for the request. 
+        headers: Headers for the request.
         """
         self._values: dict[str, Any] = {}
         if logger is None:
@@ -27,7 +28,7 @@ class Context:
 
     def set(self, key: str, value: Any) -> None:
         """Set a Context value
-        
+
         Arguments:
         key: Key for the context key-value pair.
         value: Value to be stored.
@@ -36,7 +37,7 @@ class Context:
 
     def get(self, key: str) -> Any:
         """Get a Context value
-        
+
         Arguments:
         key: Key for the context key-value pair.
         """
@@ -45,10 +46,10 @@ class Context:
     def get_logger(self) -> Any:
         """Get current logger used by Context."""
         return self._logger
-    
+
     def set_logger(self, logger: Any) -> None:
         """Set logger for this Context
-        
+
         Arguments:
         logger: Logger object to be used.
         """
@@ -60,7 +61,7 @@ class Context:
 
     def set_header(self, key: str, value: str) -> None:
         """Set a request header
-        
+
         Arguments:
         key: Key for the header.
         value: Value for the header.
