@@ -36,9 +36,9 @@ class AsyncTwirpClient:
                 url=self._address + url, data=request.SerializeToString(), **kwargs
             ) as resp:
                 if resp.status == 200:
-                    response = response_obj()
-                    response.ParseFromString(await resp.read())
-                    return response
+                    return exceptions.decode_response(
+                        resp.headers, await resp.read(), response_obj
+                    )
                 raise exceptions.twirp_error_of_response(
                     resp.status, resp.reason, resp.headers, await resp.read()
                 )
@@ -46,11 +46,9 @@ class AsyncTwirpClient:
             raise exceptions.TwirpServerException(
                 code=errors.Errors.DeadlineExceeded,
                 message=str(e) or "request timeout",
-                meta={"original_exception": e},
-            )
-        except aiohttp.ServerConnectionError as e:
+            ) from e
+        except aiohttp.ClientConnectionError as e:
             raise exceptions.TwirpServerException(
                 code=errors.Errors.Unavailable,
                 message=str(e),
-                meta={"original_exception": e},
-            )
+            ) from e

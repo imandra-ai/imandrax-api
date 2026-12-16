@@ -30,9 +30,9 @@ class TwirpClient(object):
                 url=self._address + url, data=request.SerializeToString(), **kwargs
             )
             if resp.status_code == 200:
-                response = response_obj()
-                response.ParseFromString(resp.content)
-                return response
+                return exceptions.decode_response(
+                    resp.headers, resp.content, response_obj
+                )
             raise exceptions.twirp_error_of_response(
                 resp.status_code, resp.reason, resp.headers, resp.content
             )
@@ -40,11 +40,9 @@ class TwirpClient(object):
             raise exceptions.TwirpServerException(
                 code=errors.Errors.DeadlineExceeded,
                 message=str(e),
-                meta={"original_exception": e},
-            )
+            ) from e
         except requests.exceptions.ConnectionError as e:
             raise exceptions.TwirpServerException(
                 code=errors.Errors.Unavailable,
                 message=str(e),
-                meta={"original_exception": e},
-            )
+            ) from e

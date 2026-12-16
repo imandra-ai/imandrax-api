@@ -1,5 +1,7 @@
 from collections.abc import Mapping
 
+from google.protobuf.message import DecodeError, Message
+
 try:
     import http.client as httplib
 except ImportError:
@@ -164,3 +166,40 @@ def twirp_error_of_response(
                 meta=meta if isinstance(meta, dict) else {},
             )
     return twirp_error_from_intermediary(status, reason, headers, text)
+
+
+def decode_response[M: Message](
+    headers: Mapping[str, str], body: bytes, response_obj: type[M]
+) -> M:
+    """Decode a 200 reply into the response message.
+
+    A Twirp reply carries the message as protobuf, with `Content-Type: application/protobuf`
+    when the request was protobuf (https://twitchtv.github.io/twirp/docs/spec_v7.html).
+    Anything else, e.g. an HTML page from a proxy, is not a usable reply.
+
+    Args:
+        headers: Reply headers; only `Content-Type` is read.
+        body: Reply body, raw.
+        response_obj: The response message type.
+
+    Returns:
+        The decoded message.
+
+    Raises:
+        TwirpServerException: `internal`, if the reply is not protobuf or does not decode.
+    """
+    content_type = headers.get("Content-Type", "")
+    if content_type.split(";")[0].strip().lower() != "application/protobuf":
+        raise TwirpServerException(
+            code=errors.Errors.Internal,
+            message="reply to a protobuf request has Content-Type %r" % content_type,
+        )
+    response = response_obj()
+    try:
+        response.ParseFromString(body)
+    except DecodeError as e:
+        raise TwirpServerException(
+            code=errors.Errors.Internal,
+            message="reply does not decode as %s: %s" % (response_obj.__name__, e),
+        ) from e
+    return response
