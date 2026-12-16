@@ -5,10 +5,13 @@ from typing import Any, cast
 
 from google.protobuf.message import DecodeError, Message
 
+from .._errors import ImandraXError
 from . import errors
 
 
-class TwirpServerException(HTTPException):
+class TwirpServerException(ImandraXError, HTTPException):
+    """An RPC failed: the server answered with a Twirp error, or there was no usable answer"""
+
     def __init__(
         self,
         *,

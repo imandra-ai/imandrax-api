@@ -702,8 +702,8 @@ OCaml defines the types and is the server's own language, so it has no column.
 | Shared nodes (3.4)                        | ✓      | ✓          | n/a  |
 | Connecting, sessions, scoped close (4.2)  | ◐      | ◐          | n/a  |
 | RPC methods (4.3)                         | ✓      | ✓          | n/a  |
-| Synchronous client (4.4)                  | ◐      | B          | n/a  |
-| Asynchronous client (4.4)                 | ◐      | ✓          | n/a  |
+| Synchronous client (4.4)                  | ✓      | B          | n/a  |
+| Asynchronous client (4.4)                 | ✓      | ✓          | n/a  |
 | Lazy task fetching, `set_client` (4.5)    | ✓      | ✓          | n/a  |
 | Errors (4.6)                              | ◐      | ✓          | n/a  |
 | MIR DB lookups and search (5)             | ✓      | ✓          | n/a  |
@@ -722,9 +722,7 @@ Partial support (◐):
 - Connecting, Python: an API version mismatch is not detected. TypeScript: it is detected only from
   an `invalid_argument` reply to `create_session`, but the server answers an unknown version with
   an HTTP 404 (`bad_route` from an intermediary), on every call.
-- Synchronous and asynchronous clients, Python: `status` takes no timeout.
-- Errors, Python: transport errors and the closed-client errors do not derive from
-  `ImandraXError`, and there is no API version mismatch error.
+- Errors, Python: there is no API version mismatch error.
 
 ## Appendix B. Deliberate differences
 
