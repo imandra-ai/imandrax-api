@@ -41,6 +41,8 @@ ignore = ["imandrax_api/bindings", "imandrax_api/twirp"]
 # import two test files of the same name, in different directories, as one module.
 addopts = "--import-mode=importlib"
 testpaths = ["tests"]
+# importable helper modules for tests; importlib mode doesn't put test dirs on `sys.path`
+pythonpath = ["tests/twirp"]
 markers = ["network: talks to an ImandraX server and needs an API key"]
 
 [tool.ruff]
