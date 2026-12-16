@@ -12,16 +12,15 @@ class TwirpClient:
         self,
         address: str,
         server_path_prefix: str,
-        # one session, made at import, shared by every client given none
-        session: requests.Session = requests.Session(),  # noqa: B008
+        session: requests.Session | None = None,
         timeout: float = 5,
     ) -> None:
         self._address = address
         self._timeout = timeout
         # prefix used for RPCs
         self._server_path_prefix = server_path_prefix
-        # use a session for cookie persistence and such
-        self._session = session
+        # use a session for cookie persistence and such; a new one per client if none is given
+        self._session = session if session is not None else requests.Session()
 
     def _make_request(
         self,
