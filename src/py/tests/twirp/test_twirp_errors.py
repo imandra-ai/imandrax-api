@@ -2,8 +2,6 @@
 
 Spec, "Errors": https://twitchtv.github.io/twirp/docs/spec_v7.html#errors
 """
-# `meta` is untyped
-# pyright: reportUnknownMemberType=false
 
 import json
 from typing import Any

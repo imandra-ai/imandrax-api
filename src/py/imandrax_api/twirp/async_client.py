@@ -1,9 +1,11 @@
 import asyncio
+from typing import Any
 
 import aiohttp  # type: ignore[import-not-found]
+from google.protobuf.message import Message
 
-from . import exceptions
-from . import errors
+from . import errors, exceptions
+from .context import Context
 
 
 class AsyncTwirpClient:
@@ -12,7 +14,7 @@ class AsyncTwirpClient:
         address: str,
         server_path_prefix: str,
         session: aiohttp.ClientSession,
-        timeout=5,
+        timeout: float = 5,
     ) -> None:
         self._address = address
         self._session = session
@@ -20,7 +22,17 @@ class AsyncTwirpClient:
         self._server_path_prefix = server_path_prefix
         self._timeout: aiohttp.ClientTimeout = aiohttp.ClientTimeout(total=timeout)
 
-    async def _make_request(self, *, url, ctx, request, response_obj, **kwargs):
+    async def _make_request(
+        self,
+        *,
+        url: str,
+        ctx: Context,
+        request: Message,
+        response_obj: type[Message],
+        **kwargs: Any,
+    ) -> Any:
+        # `Any`, not the type of `response_obj`: generated clients get that from the protobuf
+        # symbol database, where it is only `type[Message]`
         headers = ctx.get_headers()
         if "timeout" not in kwargs:
             kwargs["timeout"] = self._timeout

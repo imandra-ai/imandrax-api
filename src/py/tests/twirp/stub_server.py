@@ -10,7 +10,6 @@ generated clients build theirs: on `TwirpClient._make_request` (or the async one
     - They do not depend on any actual RPCs or messages, only protobuf's built-in
 `StringValue` (out) and, unless a test gives another request, `Empty` (in).
 """
-# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false
 
 import asyncio
 import threading
@@ -144,7 +143,7 @@ def call_sync(url: str, timeout: float = 5, request: Message | None = None) -> s
         url,
         server_path_prefix="",
         session=requests.Session(),
-        timeout=timeout,  # pyright: ignore[reportArgumentType]
+        timeout=timeout,
     )
     return client.call(ctx=Context(), request=request or Empty()).value
 
@@ -158,7 +157,7 @@ def call_async(url: str, timeout: float = 5, request: Message | None = None) -> 
                 url,
                 server_path_prefix="",
                 session=session,
-                timeout=timeout,  # pyright: ignore[reportArgumentType]
+                timeout=timeout,
             )
             res = await client.call(ctx=Context(), request=request or Empty())
             return res.value

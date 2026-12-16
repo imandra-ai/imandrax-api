@@ -4,8 +4,6 @@ The Twirp code is derived from the HTTP status, and `meta` records the original 
 Errors guide, "HTTP Errors from Intermediary Proxies":
 https://twitchtv.github.io/twirp/docs/errors.html#http-errors-from-intermediary-proxies
 """
-# `meta` is untyped
-# pyright: reportUnknownMemberType=false
 
 import pytest
 from stub_server import CallRpc, StubServer

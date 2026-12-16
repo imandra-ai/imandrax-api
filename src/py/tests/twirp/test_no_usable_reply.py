@@ -1,6 +1,3 @@
-# `TwirpServerException` is untyped
-# pyright: reportUnknownMemberType=false
-
 """Not in Twirp (our choice): the code when there is no usable reply"""
 
 import pytest

@@ -1,13 +1,20 @@
+from typing import Any
+
 import requests
+from google.protobuf.message import Message
 
-from . import exceptions
-from . import errors
+from . import errors, exceptions
+from .context import Context
 
 
-class TwirpClient(object):
+class TwirpClient:
     def __init__(
-        self, address, server_path_prefix: str, session=requests.Session(), timeout=5
-    ):
+        self,
+        address: str,
+        server_path_prefix: str,
+        session: requests.Session = requests.Session(),
+        timeout: float = 5,
+    ) -> None:
         self._address = address
         self._timeout = timeout
         # prefix used for RPCs
@@ -15,7 +22,17 @@ class TwirpClient(object):
         # use a session for cookie persistence and such
         self._session = session
 
-    def _make_request(self, *, url, ctx, request, response_obj, **kwargs):
+    def _make_request(
+        self,
+        *,
+        url: str,
+        ctx: Context,
+        request: Message,
+        response_obj: type[Message],
+        **kwargs: Any,
+    ) -> Any:
+        # `Any`, not the type of `response_obj`: generated clients get that from the protobuf
+        # symbol database, where it is only `type[Message]`
         if "timeout" not in kwargs:
             kwargs["timeout"] = self._timeout
         headers = ctx.get_headers()

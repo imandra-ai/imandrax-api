@@ -1,80 +1,66 @@
+import json
 from collections.abc import Mapping
+from http.client import HTTPException
+from typing import Any
 
 from google.protobuf.message import DecodeError, Message
-
-try:
-    import http.client as httplib
-except ImportError:
-    import httplib
-
-try:
-    import ujson as json
-except ImportError:
-    import json
 
 from . import errors
 
 
-
-class TwirpServerException(httplib.HTTPException):
-    def __init__(self, *, code, message, meta={}):
+class TwirpServerException(HTTPException):
+    def __init__(
+        self,
+        *,
+        code: str,
+        message: str,
+        meta: Mapping[str, str] | None = None,
+    ) -> None:
         try:
             self._code = errors.Errors(code)
         except ValueError:
             self._code = errors.Errors.Unknown
         self._message = message
-        self._meta = meta
-        super(TwirpServerException, self).__init__(message, meta)
+        self._meta = dict(meta or {})
+        super(TwirpServerException, self).__init__(message, self._meta)
 
     @property
-    def code(self):
-        if isinstance(self._code, errors.Errors):
-            return self._code
-        return errors.Errors.Unknown
+    def code(self) -> errors.Errors:
+        return self._code
 
     @property
-    def message(self):
+    def message(self) -> str:
         return self._message
 
     @property
-    def meta(self):
+    def meta(self) -> dict[str, str]:
         return self._meta
 
-    def to_dict(self):
-        err = {
-            "code": self._code.value,
-            "msg": self._message,
-            "meta": {}
-        }
-        for k, v in self._meta.items():
-            err["meta"][k] = str(v)
-        return err
+    def to_dict(self) -> dict[str, Any]:
+        return {"code": self._code.value, "msg": self._message, "meta": dict(self._meta)}
 
-    def to_json_bytes(self):
-        return json.dumps(self.to_dict()).encode('utf-8')
+    def to_json_bytes(self) -> bytes:
+        return json.dumps(self.to_dict()).encode("utf-8")
 
     @staticmethod
-    def from_json(err_dict):
+    def from_json(err_dict: Mapping[str, Any]) -> "TwirpServerException":
         return TwirpServerException(
-            code=err_dict.get('code', errors.Errors.Unknown),
-            message=err_dict.get('msg',''),
-            meta=err_dict.get('meta',{}),
+            code=err_dict.get("code", errors.Errors.Unknown),
+            message=err_dict.get("msg", ""),
+            meta=err_dict.get("meta", {}),
         )
 
-def InvalidArgument(*, argument, error):
+
+def InvalidArgument(*, argument: str, error: str) -> TwirpServerException:
     return TwirpServerException(
         code=errors.Errors.InvalidArgument,
         message="{} {}".format(argument, error),
-        meta={
-            "argument":argument
-        }
+        meta={"argument": argument},
     )
 
-def RequiredArgument(*, argument):
-    return InvalidArgument(
-        argument=argument,
-        error="is required"
-    )
+
+def RequiredArgument(*, argument: str) -> TwirpServerException:
+    return InvalidArgument(argument=argument, error="is required")
 
 
 def twirp_error_from_intermediary(
@@ -94,7 +80,7 @@ def twirp_error_from_intermediary(
     Returns:
         `internal` for a redirect (3xx), else the guide's code for `status`.
     """
-    meta: dict[str, str | None] = {
+    meta: dict[str, str] = {
         'http_error_from_intermediary': 'true',
         'status_code': str(status),
     }
@@ -102,7 +88,7 @@ def twirp_error_from_intermediary(
     if 300 <= status < 400:
         # twirp uses POST which should not redirect
         code = errors.Errors.Internal
-        location = headers.get('location')
+        location = headers.get('location', '')
         message = 'unexpected HTTP status code %d "%s" received, Location="%s"' % (
             status,
             reason,
@@ -163,7 +149,10 @@ def twirp_error_of_response(
             return TwirpServerException(
                 code=err["code"],
                 message=err.get("msg") or "",
-                meta=meta if isinstance(meta, dict) else {},
+                # the spec says `meta` values are strings
+                meta={str(k): str(v) for k, v in meta.items()}
+                if isinstance(meta, dict)
+                else {},
             )
     return twirp_error_from_intermediary(status, reason, headers, text)
 
