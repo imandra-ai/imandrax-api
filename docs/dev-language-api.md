@@ -134,6 +134,10 @@ Python generates them; TypeScript has a small hand-written Twirp client.
   them: a timeout is `deadline_exceeded`, a network failure `unavailable`, an undecodable reply
   `internal`, and an error status from an intermediary (a proxy) is mapped as in the
   [Twirp spec](https://twitchtv.github.io/twirp/docs/errors.html#http-errors-from-intermediary-proxies).
+- A 200 reply whose `Content-Type` is not `application/protobuf` (e.g. a proxy's HTML page) MUST
+  be reported as `internal`, like an undecodable one, even if its body happens to decode.
+- The error MUST carry the HTTP status of the reply as received, not the status of its Twirp code
+  (a proxy's 502 stays 502, though its code is `unavailable`), and none when there was no reply.
 - The RPC layer MUST keep cookies the server sets and send them back with later requests, as a
   browser or a `requests.Session` does. Deployments behind a load balancer use them to route a
   session's requests to the same server, which holds the session's state.
@@ -702,7 +706,7 @@ OCaml defines the types and is the server's own language, so it has no column.
 | Feature                                   | Python | TypeScript | Rust |
 | ----------------------------------------- | ------ | ---------- | ---- |
 | Protobuf messages (2.1)                   | ✓      | ✓          | ✗    |
-| Twirp RPC layer (2.1)                     | ◐      | ✓          | n/a  |
+| Twirp RPC layer (2.1)                     | ✓      | ◐          | n/a  |
 | Lib types from `genbindings` (2.2)        | ✓      | ✓          | ✓    |
 | Twine decoder, conformance adapter (2.4)  | ✓      | ✓          | ◐    |
 | `x-api-version` header (2.5)              | ✓      | ✓          | n/a  |
@@ -726,9 +730,7 @@ OCaml defines the types and is the server's own language, so it has no column.
 
 Partial support (◐):
 
-- Twirp RPC layer, Python: a 200 reply cut short of its `Content-Length` escapes as the HTTP
-  library's own error (`requests` `ChunkedEncodingError`, `aiohttp` `ClientPayloadError`), not a
-  `TwirpServerException`.
+- Twirp RPC layer, TypeScript: the `Content-Type` of a 200 reply is not checked.
 
 ## Appendix B. Deliberate differences
 

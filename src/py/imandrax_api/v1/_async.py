@@ -65,7 +65,10 @@ class AsyncClient:
     ) -> None:
         check_timeout(timeout, 30)
         # use a session to help with cookies. See https://requests.readthedocs.io/en/latest/user/advanced/#session-objects
-        self._session: aiohttp.ClientSession = aiohttp.ClientSession()
+        self._session: aiohttp.ClientSession = aiohttp.ClientSession(
+            # accept cookies from a server given by IP address; aiohttp refuses them by default
+            cookie_jar=aiohttp.CookieJar(unsafe=True)
+        )
         self._session_id = session_id
         self._create_if_not_found = create_if_not_found
         self._closed = False

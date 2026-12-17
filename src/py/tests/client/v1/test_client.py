@@ -262,13 +262,12 @@ def test_system(client: Client):
     # release_memory is privileged, and the cloud currently rejects it with a
     # generic internal error. Accept either outcome rather than pinning down
     # server-side policy -- what we check here is that the RPC is *routed*:
-    # a wrong path comes back as a 404 from the intermediary, whose body is a
-    # bare string rather than a twirp error dict.
+    # a wrong path comes back as a 404 from the intermediary, not as a Twirp
+    # error from the server.
     try:
         assert client.release_memory().heap_size_B > 0
     except TwirpServerException as ex:
-        meta: dict[str, Any] = getattr(ex, "meta", None) or {}
-        body: Any = meta.get("body")
-        assert isinstance(body, dict), f"release_memory was not routed: {meta}"
-        msg: Any = cast(dict[str, Any], body).get("msg")
-        assert "not authorized" in (msg or ""), body
+        assert "http_error_from_intermediary" not in ex.meta, (
+            f"release_memory was not routed: {ex.meta}"
+        )
+        assert "not authorized" in ex.message, ex.message

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 from collections.abc import Mapping
 from http.client import HTTPException
@@ -10,7 +12,14 @@ from . import errors
 
 
 class TwirpServerException(ImandraXError, HTTPException):
-    """An RPC failed: the server answered with a Twirp error, or there was no usable answer"""
+    """A failed Twirp RPC call, with or without a reply (e.g. a timeout)
+
+    Attributes:
+        code: Twirp error code.
+        message: Error message.
+        meta: Extra details.
+        status: HTTP status of the reply, `None` if none.
+    """
 
     def __init__(
         self,
@@ -18,6 +27,7 @@ class TwirpServerException(ImandraXError, HTTPException):
         code: str,
         message: str,
         meta: Mapping[str, str] | None = None,
+        status: int | None = None,
     ) -> None:
         try:
             self._code = errors.Errors(code)
@@ -25,6 +35,7 @@ class TwirpServerException(ImandraXError, HTTPException):
             self._code = errors.Errors.Unknown
         self._message = message
         self._meta = dict(meta or {})
+        self._status = status
         super().__init__(message, self._meta)
 
     @property
@@ -39,6 +50,11 @@ class TwirpServerException(ImandraXError, HTTPException):
     def meta(self) -> dict[str, str]:
         return self._meta
 
+    @property
+    def status(self) -> int | None:
+        """The HTTP status of the reply, `None` when there was no reply"""
+        return self._status
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "code": self._code.value,
@@ -50,7 +66,7 @@ class TwirpServerException(ImandraXError, HTTPException):
         return json.dumps(self.to_dict()).encode("utf-8")
 
     @staticmethod
-    def from_json(err_dict: Mapping[str, Any]) -> "TwirpServerException":
+    def from_json(err_dict: Mapping[str, Any]) -> TwirpServerException:
         return TwirpServerException(
             code=err_dict.get("code", errors.Errors.Unknown),
             message=err_dict.get("msg", ""),
@@ -114,7 +130,7 @@ def twirp_error_from_intermediary(
         message = f'Error from intermediary with HTTP status code {status} "{reason}"'
         meta["body"] = body
 
-    return TwirpServerException(code=code, message=message, meta=meta)
+    return TwirpServerException(code=code, message=message, meta=meta, status=status)
 
 
 def twirp_error_of_response(
@@ -156,6 +172,7 @@ def twirp_error_of_response(
                     message=msg if isinstance(msg, str) else "",
                     # the spec says `meta` values are strings
                     meta={str(k): str(v) for k, v in meta.items()},
+                    status=status,
                 )
     return twirp_error_from_intermediary(status, reason, headers, text)
 
@@ -185,6 +202,7 @@ def decode_response[M: Message](
         raise TwirpServerException(
             code=errors.Errors.Internal,
             message=f"reply to a protobuf request has Content-Type {content_type!r}",
+            status=200,
         )
     response = response_obj()
     try:
@@ -193,5 +211,6 @@ def decode_response[M: Message](
         raise TwirpServerException(
             code=errors.Errors.Internal,
             message=f"reply does not decode as {response_obj.__name__}: {e}",
+            status=200,
         ) from e
     return response

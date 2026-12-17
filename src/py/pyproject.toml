@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "imandrax_api"
-version = "0.21.0.2"
+version = "0.21.0.3"
 description = "Imandrax API client library"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -32,7 +32,8 @@ imandrax_api = ["py.typed"]
 strict = ["**"]
 venvPath = "."
 venv = ".venv"
-extraPaths = ["imandrax-api/src"]
+# `tests/twirp`: the stub server tests import, as in pytest's `pythonpath`
+extraPaths = ["imandrax-api/src", "tests/twirp"]
 # generated protobuf/twirp code, and the unused server side of the vendored twirp runtime
 ignore = ["imandrax_api/bindings", "imandrax_api/twirp/hook.py"]
 

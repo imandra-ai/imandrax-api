@@ -20,7 +20,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, NamedTuple, Protocol
 
 import aiohttp
-import requests
 from google.protobuf.empty_pb2 import Empty
 from google.protobuf.message import Message
 from google.protobuf.wrappers_pb2 import StringValue
@@ -55,7 +54,10 @@ class StubServer(ThreadingHTTPServer):
         headers: dict[str, str] | None = None,
         delay: float = 0,
     ) -> None:
-        """Send this reply to every request from now on, after `delay` seconds"""
+        """Send this reply to every request from now on, after `delay` seconds
+
+        `Content-Length` is the body's length, unless `headers` gives one.
+        """
         self.reply = (status, body, headers or {}, delay)
 
     @property
@@ -74,7 +76,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         for k, v in headers.items():
             self.send_header(k, v)
-        self.send_header("Content-Length", str(len(body)))
+        if "content-length" not in (k.lower() for k in headers):
+            self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
@@ -129,37 +132,58 @@ class AsyncStubClient(AsyncTwirpClient):
 
 
 class CallRpc(Protocol):
-    """Call the made-up RPC at `url` with `request` (`Empty()` by default), and return the
-    `value` of the `StringValue` decoded from the reply"""
+    """Call the made-up RPC at `url` with `request` (`Empty()` by default) and `ctx` (a fresh
+    `Context()` by default), and return the `value` of the `StringValue` decoded from the reply
+
+    With `times`, call it that many times through the same client, and return the last value.
+    """
 
     def __call__(
-        self, url: str, timeout: float = 5, request: Message | None = None
+        self,
+        url: str,
+        timeout: float = 5,
+        request: Message | None = None,
+        ctx: Context | None = None,
+        times: int = 1,
     ) -> str: ...
 
 
-def call_sync(url: str, timeout: float = 5, request: Message | None = None) -> str:
-    """`CallRpc` with the sync client (uses `requests`)"""
-    client = StubClient(
-        url,
-        server_path_prefix="",
-        session=requests.Session(),
-        timeout=timeout,
-    )
-    return client.call(ctx=Context(), request=request or Empty()).value
+def call_sync(
+    url: str,
+    timeout: float = 5,
+    request: Message | None = None,
+    ctx: Context | None = None,
+    times: int = 1,
+) -> str:
+    """`CallRpc` with the sync client (uses `requests`), on the session it makes itself"""
+    client = StubClient(url, server_path_prefix="", timeout=timeout)
+    values = [
+        client.call(ctx=ctx or Context(), request=request or Empty()).value
+        for _ in range(times)
+    ]
+    return values[-1]
 
 
-def call_async(url: str, timeout: float = 5, request: Message | None = None) -> str:
+def call_async(
+    url: str,
+    timeout: float = 5,
+    request: Message | None = None,
+    ctx: Context | None = None,
+    times: int = 1,
+) -> str:
     """`CallRpc` with the async client (uses `aiohttp`)"""
 
     async def go() -> str:
         async with aiohttp.ClientSession() as session:
             client = AsyncStubClient(
-                url,
-                server_path_prefix="",
-                session=session,
-                timeout=timeout,
+                url, server_path_prefix="", session=session, timeout=timeout
             )
-            res = await client.call(ctx=Context(), request=request or Empty())
-            return res.value
+            values = [
+                (
+                    await client.call(ctx=ctx or Context(), request=request or Empty())
+                ).value
+                for _ in range(times)
+            ]
+            return values[-1]
 
     return asyncio.run(go())

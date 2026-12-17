@@ -58,7 +58,11 @@ class TwirpClient:
                 code=errors.Errors.DeadlineExceeded,
                 message=str(e),
             ) from e
-        except requests.exceptions.ConnectionError as e:
+        # a network failure: no connection, a dropped one, or a body cut short
+        except (
+            requests.exceptions.ConnectionError,
+            requests.exceptions.ChunkedEncodingError,
+        ) as e:
             raise exceptions.TwirpServerException(
                 code=errors.Errors.Unavailable,
                 message=str(e),

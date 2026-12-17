@@ -58,7 +58,8 @@ class AsyncTwirpClient:
                 code=errors.Errors.DeadlineExceeded,
                 message=str(e) or "request timeout",
             ) from e
-        except aiohttp.ClientConnectionError as e:
+        # a network failure: no connection, a dropped one, or a body cut short
+        except (aiohttp.ClientConnectionError, aiohttp.ClientPayloadError) as e:
             raise exceptions.TwirpServerException(
                 code=errors.Errors.Unavailable,
                 message=str(e),
