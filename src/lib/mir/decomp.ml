@@ -8,5 +8,6 @@ type t = Imandrax_api_common.Decomp.t_ = {
   ctx_simp: bool;
   lift_bool: Imandrax_api_common.Decomp.lift_bool;
   prune: bool;
+  algorithm: Imandrax_api_common.Decomp.algorithm option;
 }
 [@@deriving twine, show, typereg, eq]

@@ -18,6 +18,8 @@ from imandrax_api.v2.interface import (
     DecompositionTask,
     DecompositionTaskResult,
     EvalSrcResponse,
+    EvaluationTask,
+    EvaluationTaskResult,
     InstanceResponse,
     ModelOutput,
     OneshotResponse,
@@ -71,6 +73,32 @@ def test_eval_src_async_only_and_task_filter(client: Client):
     assert [po.from_sym for po in pos] == ["t1"]
     # Not waited for when async_only=True
     assert rsp.po_results == ()
+
+
+def test_eval_src_eval_results_carry_their_task(client: Client):
+    src = """let f x = 10 * x
+eval (f 0)
+eval (f 1)
+eval (List.hd [])
+eval (f 2)
+eval (f 1)
+"""
+    rsp: EvalSrcResponse = client.eval_src(src)
+    eval_tasks = [t for t in rsp.tasks if isinstance(t, EvaluationTask)]
+    assert len(rsp.eval_results) == len(eval_tasks) == 5
+    assert {o.task for o in rsp.eval_results} == set(eval_tasks)
+    assert [o.success for o in rsp.eval_results].count(False) == 1
+
+    # Each output agrees with its task's result
+    # eval_output --> task --> result --> value[^1]
+    #           \
+    #            `--> as_value[^2]
+    # [^1] == [^2]
+    for eval_output in rsp.eval_results:
+        if eval_output.success:
+            res = eval_output.task.result
+            assert isinstance(res, EvaluationTaskResult)
+            assert eval_output.as_ocaml == str(res.value)
 
 
 def test_eval_src_po_results(client: Client):

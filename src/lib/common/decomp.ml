@@ -15,6 +15,15 @@ type lift_bool =
           [if t then true else false] *)
 [@@deriving show, twine, typereg, eq, ord]
 
+(** Decomposition algorithm. [Eager] is the default, [Lazy] is highly
+    experimental, and [Enumerative] is a variation on [Eager] that often
+    performs better. *)
+type algorithm =
+  | Eager
+  | Lazy
+  | Enumerative
+[@@deriving eq, show, twine, typereg]
+
 type t_ = {
   f_id: Imandrax_api.Uid.t;
   assuming: Imandrax_api.Uid.t option;
@@ -23,6 +32,7 @@ type t_ = {
   ctx_simp: bool;
   lift_bool: lift_bool;
   prune: bool;
+  algorithm: algorithm option;
 }
 [@@deriving eq, show, twine, typereg]
 (** Root decomposition task, from the name of a function to decompose *)

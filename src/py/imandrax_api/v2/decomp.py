@@ -5,6 +5,7 @@ A request is a tree: start from a function or an earlier decomposition, then mer
 decompositions, prune or combine their regions, and bind intermediate results to names to
 reuse them.
 """
+
 # Note: we reuse protobuf constructors in `imandrax_api.v1.decomp`
 # but allow `from_artifact` to take `Artifact` and `DecompositionTaskResult`
 
@@ -20,7 +21,14 @@ from imandrax_api.v1.decomp import (
     prune,
 )
 
-from .interface import Artifact, DecompositionTaskResult, LiftBool, _lift_bool_to_pb
+from .interface import (
+    Artifact,
+    DecompAlgorithm,
+    DecompositionTaskResult,
+    LiftBool,
+    _decomp_algorithm_to_pb,
+    _lift_bool_to_pb,
+)
 
 __all__ = [
     "Decomp",
@@ -43,6 +51,7 @@ def by_name(
     prune: bool | None = None,
     ctx_simp: bool | None = None,
     lift_bool: LiftBool | None = None,
+    algorithm: DecompAlgorithm | None = None,
 ) -> Decomp:
     """Decompose the function `name`
 
@@ -63,6 +72,7 @@ def by_name(
         prune=prune,
         ctx_simp=ctx_simp,
         lift_bool=_lift_bool_to_pb(lift_bool),
+        algorithm=_decomp_algorithm_to_pb(algorithm),
     )
 
 

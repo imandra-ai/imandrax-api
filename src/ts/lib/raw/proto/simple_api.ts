@@ -59,6 +59,46 @@ export function liftBoolToJSON(object: LiftBool): string {
   }
 }
 
+export enum DecompAlgorithm {
+  /** Eager - 0 is the default */
+  Eager = 0,
+  Lazy = 1,
+  Enumerative = 2,
+  UNRECOGNIZED = -1,
+}
+
+export function decompAlgorithmFromJSON(object: any): DecompAlgorithm {
+  switch (object) {
+    case 0:
+    case "Eager":
+      return DecompAlgorithm.Eager;
+    case 1:
+    case "Lazy":
+      return DecompAlgorithm.Lazy;
+    case 2:
+    case "Enumerative":
+      return DecompAlgorithm.Enumerative;
+    case -1:
+    case "UNRECOGNIZED":
+    default:
+      return DecompAlgorithm.UNRECOGNIZED;
+  }
+}
+
+export function decompAlgorithmToJSON(object: DecompAlgorithm): string {
+  switch (object) {
+    case DecompAlgorithm.Eager:
+      return "Eager";
+    case DecompAlgorithm.Lazy:
+      return "Lazy";
+    case DecompAlgorithm.Enumerative:
+      return "Enumerative";
+    case DecompAlgorithm.UNRECOGNIZED:
+    default:
+      return "UNRECOGNIZED";
+  }
+}
+
 export enum ModelType {
   Counter_example = 0,
   Instance = 1,
@@ -112,6 +152,7 @@ export interface DecomposeReq {
   liftBool?: LiftBool | undefined;
   stringResults?: boolean | undefined;
   timeout?: number | undefined;
+  algorithm?: DecompAlgorithm | undefined;
 }
 
 /** / More detailed decompose task */
@@ -165,6 +206,7 @@ export interface DecomposeReqFull_ByName {
   prune?: boolean | undefined;
   ctxSimp?: boolean | undefined;
   liftBool?: LiftBool | undefined;
+  algorithm?: DecompAlgorithm | undefined;
 }
 
 export interface DecomposeReqFull_Prune {
@@ -260,6 +302,8 @@ export interface EvalOutput {
   /** result as a OCaml value, if any */
   valueAsOcaml?: string | undefined;
   errors: Error[];
+  /** the ID of the task */
+  task: Task | undefined;
 }
 
 export interface EvalRes {
@@ -582,6 +626,7 @@ function createBaseDecomposeReq(): DecomposeReq {
     liftBool: undefined,
     stringResults: undefined,
     timeout: undefined,
+    algorithm: undefined,
   };
 }
 
@@ -616,6 +661,9 @@ export const DecomposeReq: MessageFns<DecomposeReq> = {
     }
     if (message.timeout !== undefined) {
       writer.uint32(80).int32(message.timeout);
+    }
+    if (message.algorithm !== undefined) {
+      writer.uint32(88).int32(message.algorithm);
     }
     return writer;
   },
@@ -707,6 +755,14 @@ export const DecomposeReq: MessageFns<DecomposeReq> = {
           message.timeout = reader.int32();
           continue;
         }
+        case 11: {
+          if (tag !== 88) {
+            break;
+          }
+
+          message.algorithm = reader.int32() as any;
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -730,6 +786,7 @@ export const DecomposeReq: MessageFns<DecomposeReq> = {
       liftBool: isSet(object.liftBool) ? liftBoolFromJSON(object.liftBool) : undefined,
       stringResults: isSet(object.stringResults) ? globalThis.Boolean(object.stringResults) : undefined,
       timeout: isSet(object.timeout) ? globalThis.Number(object.timeout) : undefined,
+      algorithm: isSet(object.algorithm) ? decompAlgorithmFromJSON(object.algorithm) : undefined,
     };
   },
 
@@ -765,6 +822,9 @@ export const DecomposeReq: MessageFns<DecomposeReq> = {
     if (message.timeout !== undefined) {
       obj.timeout = Math.round(message.timeout);
     }
+    if (message.algorithm !== undefined) {
+      obj.algorithm = decompAlgorithmToJSON(message.algorithm);
+    }
     return obj;
   },
 
@@ -785,6 +845,7 @@ export const DecomposeReq: MessageFns<DecomposeReq> = {
     message.liftBool = object.liftBool ?? undefined;
     message.stringResults = object.stringResults ?? undefined;
     message.timeout = object.timeout ?? undefined;
+    message.algorithm = object.algorithm ?? undefined;
     return message;
   },
 };
@@ -910,6 +971,7 @@ function createBaseDecomposeReqFull_ByName(): DecomposeReqFull_ByName {
     prune: undefined,
     ctxSimp: undefined,
     liftBool: undefined,
+    algorithm: undefined,
   };
 }
 
@@ -935,6 +997,9 @@ export const DecomposeReqFull_ByName: MessageFns<DecomposeReqFull_ByName> = {
     }
     if (message.liftBool !== undefined) {
       writer.uint32(64).int32(message.liftBool);
+    }
+    if (message.algorithm !== undefined) {
+      writer.uint32(72).int32(message.algorithm);
     }
     return writer;
   },
@@ -1002,6 +1067,14 @@ export const DecomposeReqFull_ByName: MessageFns<DecomposeReqFull_ByName> = {
           message.liftBool = reader.int32() as any;
           continue;
         }
+        case 9: {
+          if (tag !== 72) {
+            break;
+          }
+
+          message.algorithm = reader.int32() as any;
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1022,6 +1095,7 @@ export const DecomposeReqFull_ByName: MessageFns<DecomposeReqFull_ByName> = {
       prune: isSet(object.prune) ? globalThis.Boolean(object.prune) : undefined,
       ctxSimp: isSet(object.ctxSimp) ? globalThis.Boolean(object.ctxSimp) : undefined,
       liftBool: isSet(object.liftBool) ? liftBoolFromJSON(object.liftBool) : undefined,
+      algorithm: isSet(object.algorithm) ? decompAlgorithmFromJSON(object.algorithm) : undefined,
     };
   },
 
@@ -1048,6 +1122,9 @@ export const DecomposeReqFull_ByName: MessageFns<DecomposeReqFull_ByName> = {
     if (message.liftBool !== undefined) {
       obj.liftBool = liftBoolToJSON(message.liftBool);
     }
+    if (message.algorithm !== undefined) {
+      obj.algorithm = decompAlgorithmToJSON(message.algorithm);
+    }
     return obj;
   },
 
@@ -1063,6 +1140,7 @@ export const DecomposeReqFull_ByName: MessageFns<DecomposeReqFull_ByName> = {
     message.prune = object.prune ?? undefined;
     message.ctxSimp = object.ctxSimp ?? undefined;
     message.liftBool = object.liftBool ?? undefined;
+    message.algorithm = object.algorithm ?? undefined;
     return message;
   },
 };
@@ -2104,7 +2182,7 @@ export const EvalSrcReq: MessageFns<EvalSrcReq> = {
 };
 
 function createBaseEvalOutput(): EvalOutput {
-  return { success: false, valueAsOcaml: undefined, errors: [] };
+  return { success: false, valueAsOcaml: undefined, errors: [], task: undefined };
 }
 
 export const EvalOutput: MessageFns<EvalOutput> = {
@@ -2117,6 +2195,9 @@ export const EvalOutput: MessageFns<EvalOutput> = {
     }
     for (const v of message.errors) {
       Error.encode(v!, writer.uint32(82).fork()).join();
+    }
+    if (message.task !== undefined) {
+      Task.encode(message.task, writer.uint32(90).fork()).join();
     }
     return writer;
   },
@@ -2152,6 +2233,14 @@ export const EvalOutput: MessageFns<EvalOutput> = {
           message.errors.push(Error.decode(reader, reader.uint32()));
           continue;
         }
+        case 11: {
+          if (tag !== 90) {
+            break;
+          }
+
+          message.task = Task.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -2166,6 +2255,7 @@ export const EvalOutput: MessageFns<EvalOutput> = {
       success: isSet(object.success) ? globalThis.Boolean(object.success) : false,
       valueAsOcaml: isSet(object.valueAsOcaml) ? globalThis.String(object.valueAsOcaml) : undefined,
       errors: globalThis.Array.isArray(object?.errors) ? object.errors.map((e: any) => Error.fromJSON(e)) : [],
+      task: isSet(object.task) ? Task.fromJSON(object.task) : undefined,
     };
   },
 
@@ -2180,6 +2270,9 @@ export const EvalOutput: MessageFns<EvalOutput> = {
     if (message.errors?.length) {
       obj.errors = message.errors.map((e) => Error.toJSON(e));
     }
+    if (message.task !== undefined) {
+      obj.task = Task.toJSON(message.task);
+    }
     return obj;
   },
 
@@ -2191,6 +2284,7 @@ export const EvalOutput: MessageFns<EvalOutput> = {
     message.success = object.success ?? false;
     message.valueAsOcaml = object.valueAsOcaml ?? undefined;
     message.errors = object.errors?.map((e) => Error.fromPartial(e)) || [];
+    message.task = (object.task !== undefined && object.task !== null) ? Task.fromPartial(object.task) : undefined;
     return message;
   },
 };

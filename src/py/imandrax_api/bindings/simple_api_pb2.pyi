@@ -18,6 +18,12 @@ class LiftBool(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     Equalities: _ClassVar[LiftBool]
     All: _ClassVar[LiftBool]
 
+class DecompAlgorithm(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    Eager: _ClassVar[DecompAlgorithm]
+    Lazy: _ClassVar[DecompAlgorithm]
+    Enumerative: _ClassVar[DecompAlgorithm]
+
 class ModelType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     Counter_example: _ClassVar[ModelType]
@@ -26,6 +32,9 @@ Default: LiftBool
 NestedEqualities: LiftBool
 Equalities: LiftBool
 All: LiftBool
+Eager: DecompAlgorithm
+Lazy: DecompAlgorithm
+Enumerative: DecompAlgorithm
 Counter_example: ModelType
 Instance: ModelType
 
@@ -36,7 +45,7 @@ class SessionCreateReq(_message.Message):
     def __init__(self, api_version: _Optional[str] = ...) -> None: ...
 
 class DecomposeReq(_message.Message):
-    __slots__ = ("session", "name", "assuming", "basis", "rule_specs", "prune", "ctx_simp", "lift_bool", "string_results", "timeout")
+    __slots__ = ("session", "name", "assuming", "basis", "rule_specs", "prune", "ctx_simp", "lift_bool", "string_results", "timeout", "algorithm")
     SESSION_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     ASSUMING_FIELD_NUMBER: _ClassVar[int]
@@ -47,6 +56,7 @@ class DecomposeReq(_message.Message):
     LIFT_BOOL_FIELD_NUMBER: _ClassVar[int]
     STRING_RESULTS_FIELD_NUMBER: _ClassVar[int]
     TIMEOUT_FIELD_NUMBER: _ClassVar[int]
+    ALGORITHM_FIELD_NUMBER: _ClassVar[int]
     session: _session_pb2.Session
     name: str
     assuming: str
@@ -57,7 +67,8 @@ class DecomposeReq(_message.Message):
     lift_bool: LiftBool
     string_results: bool
     timeout: int
-    def __init__(self, session: _Optional[_Union[_session_pb2.Session, _Mapping]] = ..., name: _Optional[str] = ..., assuming: _Optional[str] = ..., basis: _Optional[_Iterable[str]] = ..., rule_specs: _Optional[_Iterable[str]] = ..., prune: bool = ..., ctx_simp: bool = ..., lift_bool: _Optional[_Union[LiftBool, str]] = ..., string_results: bool = ..., timeout: _Optional[int] = ...) -> None: ...
+    algorithm: DecompAlgorithm
+    def __init__(self, session: _Optional[_Union[_session_pb2.Session, _Mapping]] = ..., name: _Optional[str] = ..., assuming: _Optional[str] = ..., basis: _Optional[_Iterable[str]] = ..., rule_specs: _Optional[_Iterable[str]] = ..., prune: bool = ..., ctx_simp: bool = ..., lift_bool: _Optional[_Union[LiftBool, str]] = ..., string_results: bool = ..., timeout: _Optional[int] = ..., algorithm: _Optional[_Union[DecompAlgorithm, str]] = ...) -> None: ...
 
 class DecomposeReqFull(_message.Message):
     __slots__ = ("session", "decomp", "string_results", "timeout")
@@ -68,7 +79,7 @@ class DecomposeReqFull(_message.Message):
     Additive: DecomposeReqFull.EnumerationStyle
     Multiplicative: DecomposeReqFull.EnumerationStyle
     class ByName(_message.Message):
-        __slots__ = ("name", "assuming", "basis", "rule_specs", "prune", "ctx_simp", "lift_bool")
+        __slots__ = ("name", "assuming", "basis", "rule_specs", "prune", "ctx_simp", "lift_bool", "algorithm")
         NAME_FIELD_NUMBER: _ClassVar[int]
         ASSUMING_FIELD_NUMBER: _ClassVar[int]
         BASIS_FIELD_NUMBER: _ClassVar[int]
@@ -76,6 +87,7 @@ class DecomposeReqFull(_message.Message):
         PRUNE_FIELD_NUMBER: _ClassVar[int]
         CTX_SIMP_FIELD_NUMBER: _ClassVar[int]
         LIFT_BOOL_FIELD_NUMBER: _ClassVar[int]
+        ALGORITHM_FIELD_NUMBER: _ClassVar[int]
         name: str
         assuming: str
         basis: _containers.RepeatedScalarFieldContainer[str]
@@ -83,7 +95,8 @@ class DecomposeReqFull(_message.Message):
         prune: bool
         ctx_simp: bool
         lift_bool: LiftBool
-        def __init__(self, name: _Optional[str] = ..., assuming: _Optional[str] = ..., basis: _Optional[_Iterable[str]] = ..., rule_specs: _Optional[_Iterable[str]] = ..., prune: bool = ..., ctx_simp: bool = ..., lift_bool: _Optional[_Union[LiftBool, str]] = ...) -> None: ...
+        algorithm: DecompAlgorithm
+        def __init__(self, name: _Optional[str] = ..., assuming: _Optional[str] = ..., basis: _Optional[_Iterable[str]] = ..., rule_specs: _Optional[_Iterable[str]] = ..., prune: bool = ..., ctx_simp: bool = ..., lift_bool: _Optional[_Union[LiftBool, str]] = ..., algorithm: _Optional[_Union[DecompAlgorithm, str]] = ...) -> None: ...
     class Prune(_message.Message):
         __slots__ = ("d",)
         D_FIELD_NUMBER: _ClassVar[int]
@@ -192,14 +205,16 @@ class EvalSrcReq(_message.Message):
     def __init__(self, session: _Optional[_Union[_session_pb2.Session, _Mapping]] = ..., src: _Optional[str] = ..., async_only: bool = ..., task_filter: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class EvalOutput(_message.Message):
-    __slots__ = ("success", "value_as_ocaml", "errors")
+    __slots__ = ("success", "value_as_ocaml", "errors", "task")
     SUCCESS_FIELD_NUMBER: _ClassVar[int]
     VALUE_AS_OCAML_FIELD_NUMBER: _ClassVar[int]
     ERRORS_FIELD_NUMBER: _ClassVar[int]
+    TASK_FIELD_NUMBER: _ClassVar[int]
     success: bool
     value_as_ocaml: str
     errors: _containers.RepeatedCompositeFieldContainer[_error_pb2.Error]
-    def __init__(self, success: bool = ..., value_as_ocaml: _Optional[str] = ..., errors: _Optional[_Iterable[_Union[_error_pb2.Error, _Mapping]]] = ...) -> None: ...
+    task: _task_pb2.Task
+    def __init__(self, success: bool = ..., value_as_ocaml: _Optional[str] = ..., errors: _Optional[_Iterable[_Union[_error_pb2.Error, _Mapping]]] = ..., task: _Optional[_Union[_task_pb2.Task, _Mapping]] = ...) -> None: ...
 
 class EvalRes(_message.Message):
     __slots__ = ("success", "messages", "errors", "tasks", "po_results", "eval_results", "decomp_results")

@@ -18,8 +18,13 @@ type lift_bool =
   | Equalities 
   | All 
 
+type decomp_algorithm =
+  | Eager 
+  | Lazy 
+  | Enumerative 
+
 type decompose_req = private {
-  mutable _presence: Pbrt.Bitfield.t; (** presence for 7 fields *)
+  mutable _presence: Pbrt.Bitfield.t; (** presence for 8 fields *)
   mutable session : Session.session option;
   mutable name : string;
   mutable assuming : string;
@@ -30,10 +35,11 @@ type decompose_req = private {
   mutable lift_bool : lift_bool;
   mutable string_results : bool;
   mutable timeout : int32;
+  mutable algorithm : decomp_algorithm;
 }
 
 type decompose_req_full_by_name = private {
-  mutable _presence: Pbrt.Bitfield.t; (** presence for 5 fields *)
+  mutable _presence: Pbrt.Bitfield.t; (** presence for 6 fields *)
   mutable name : string;
   mutable assuming : string;
   mutable basis : string list;
@@ -41,6 +47,7 @@ type decompose_req_full_by_name = private {
   mutable prune : bool;
   mutable ctx_simp : bool;
   mutable lift_bool : lift_bool;
+  mutable algorithm : decomp_algorithm;
 }
 
 type decompose_req_full_local_var_get = private {
@@ -130,6 +137,7 @@ type eval_output = private {
   mutable success : bool;
   mutable value_as_ocaml : string;
   mutable errors : Error.error list;
+  mutable task : Task.task option;
 }
 
 type proved = private {
@@ -363,6 +371,9 @@ val default_session_create_req : unit -> session_create_req
 val default_lift_bool : unit -> lift_bool
 (** [default_lift_bool ()] is a new empty value for type [lift_bool] *)
 
+val default_decomp_algorithm : unit -> decomp_algorithm
+(** [default_decomp_algorithm ()] is a new empty value for type [decomp_algorithm] *)
+
 val default_decompose_req : unit -> decompose_req 
 (** [default_decompose_req ()] is a new empty value for type [decompose_req] *)
 
@@ -553,6 +564,7 @@ val make_decompose_req :
   ?lift_bool:lift_bool ->
   ?string_results:bool ->
   ?timeout:int32 ->
+  ?algorithm:decomp_algorithm ->
   unit ->
   decompose_req
 (** [make_decompose_req … ()] is a builder for type [decompose_req] *)
@@ -613,6 +625,12 @@ val decompose_req_has_timeout : decompose_req -> bool
 val decompose_req_set_timeout : decompose_req -> int32 -> unit
   (** set field timeout in decompose_req *)
 
+val decompose_req_has_algorithm : decompose_req -> bool
+  (** presence of field "algorithm" in [decompose_req] *)
+
+val decompose_req_set_algorithm : decompose_req -> decomp_algorithm -> unit
+  (** set field algorithm in decompose_req *)
+
 val make_decompose_req_full_by_name : 
   ?name:string ->
   ?assuming:string ->
@@ -621,6 +639,7 @@ val make_decompose_req_full_by_name :
   ?prune:bool ->
   ?ctx_simp:bool ->
   ?lift_bool:lift_bool ->
+  ?algorithm:decomp_algorithm ->
   unit ->
   decompose_req_full_by_name
 (** [make_decompose_req_full_by_name … ()] is a builder for type [decompose_req_full_by_name] *)
@@ -662,6 +681,12 @@ val decompose_req_full_by_name_has_lift_bool : decompose_req_full_by_name -> boo
 
 val decompose_req_full_by_name_set_lift_bool : decompose_req_full_by_name -> lift_bool -> unit
   (** set field lift_bool in decompose_req_full_by_name *)
+
+val decompose_req_full_by_name_has_algorithm : decompose_req_full_by_name -> bool
+  (** presence of field "algorithm" in [decompose_req_full_by_name] *)
+
+val decompose_req_full_by_name_set_algorithm : decompose_req_full_by_name -> decomp_algorithm -> unit
+  (** set field algorithm in decompose_req_full_by_name *)
 
 val make_decompose_req_full_local_var_get : 
   ?name:string ->
@@ -907,6 +932,7 @@ val make_eval_output :
   ?success:bool ->
   ?value_as_ocaml:string ->
   ?errors:Error.error list ->
+  ?task:Task.task ->
   unit ->
   eval_output
 (** [make_eval_output … ()] is a builder for type [eval_output] *)
@@ -927,6 +953,12 @@ val eval_output_set_value_as_ocaml : eval_output -> string -> unit
 
 val eval_output_set_errors : eval_output -> Error.error list -> unit
   (** set field errors in eval_output *)
+
+val eval_output_has_task : eval_output -> bool
+  (** presence of field "task" in [eval_output] *)
+
+val eval_output_set_task : eval_output -> Task.task -> unit
+  (** set field task in eval_output *)
 
 val make_proved : 
   ?proof_pp:string ->
@@ -1649,6 +1681,9 @@ val pp_session_create_req : Format.formatter -> session_create_req -> unit
 val pp_lift_bool : Format.formatter -> lift_bool -> unit 
 (** [pp_lift_bool v] formats v *)
 
+val pp_decomp_algorithm : Format.formatter -> decomp_algorithm -> unit 
+(** [pp_decomp_algorithm v] formats v *)
+
 val pp_decompose_req : Format.formatter -> decompose_req -> unit 
 (** [pp_decompose_req v] formats v *)
 
@@ -1819,6 +1854,9 @@ val encode_pb_session_create_req : session_create_req -> Pbrt.Encoder.t -> unit
 
 val encode_pb_lift_bool : lift_bool -> Pbrt.Encoder.t -> unit
 (** [encode_pb_lift_bool v encoder] encodes [v] with the given [encoder] *)
+
+val encode_pb_decomp_algorithm : decomp_algorithm -> Pbrt.Encoder.t -> unit
+(** [encode_pb_decomp_algorithm v encoder] encodes [v] with the given [encoder] *)
 
 val encode_pb_decompose_req : decompose_req -> Pbrt.Encoder.t -> unit
 (** [encode_pb_decompose_req v encoder] encodes [v] with the given [encoder] *)
@@ -1991,6 +2029,9 @@ val decode_pb_session_create_req : Pbrt.Decoder.t -> session_create_req
 val decode_pb_lift_bool : Pbrt.Decoder.t -> lift_bool
 (** [decode_pb_lift_bool decoder] decodes a [lift_bool] binary value from [decoder] *)
 
+val decode_pb_decomp_algorithm : Pbrt.Decoder.t -> decomp_algorithm
+(** [decode_pb_decomp_algorithm decoder] decodes a [decomp_algorithm] binary value from [decoder] *)
+
 val decode_pb_decompose_req : Pbrt.Decoder.t -> decompose_req
 (** [decode_pb_decompose_req decoder] decodes a [decompose_req] binary value from [decoder] *)
 
@@ -2162,6 +2203,9 @@ val encode_json_session_create_req : session_create_req -> Yojson.Basic.t
 val encode_json_lift_bool : lift_bool -> Yojson.Basic.t
 (** [encode_json_lift_bool v encoder] encodes [v] to to json *)
 
+val encode_json_decomp_algorithm : decomp_algorithm -> Yojson.Basic.t
+(** [encode_json_decomp_algorithm v encoder] encodes [v] to to json *)
+
 val encode_json_decompose_req : decompose_req -> Yojson.Basic.t
 (** [encode_json_decompose_req v encoder] encodes [v] to to json *)
 
@@ -2332,6 +2376,9 @@ val decode_json_session_create_req : Yojson.Basic.t -> session_create_req
 
 val decode_json_lift_bool : Yojson.Basic.t -> lift_bool
 (** [decode_json_lift_bool decoder] decodes a [lift_bool] value from [decoder] *)
+
+val decode_json_decomp_algorithm : Yojson.Basic.t -> decomp_algorithm
+(** [decode_json_decomp_algorithm decoder] decodes a [decomp_algorithm] value from [decoder] *)
 
 val decode_json_decompose_req : Yojson.Basic.t -> decompose_req
 (** [decode_json_decompose_req decoder] decodes a [decompose_req] value from [decoder] *)

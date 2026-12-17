@@ -227,6 +227,7 @@ class AsyncClient:
         prune: Optional[bool] = None,
         ctx_simp: Optional[bool] = None,
         lift_bool: Optional[simple_api_pb2.LiftBool] = None,
+        algorithm: Optional[simple_api_pb2.DecompAlgorithm] = None,
         timeout: Optional[float] = None,
         string_results: Optional[bool] = None,
         compute_timeout: Optional[int] = None,
@@ -257,6 +258,10 @@ class AsyncClient:
             req.string_results = string_results
         if compute_timeout is not None:
             req.timeout = compute_timeout
+        if lift_bool is not None:
+            req.timeout = lift_bool
+        if algorithm is not None:
+            req.timeout = algorithm
 
         return await self._client.decompose(
             ctx=self._ctx(),

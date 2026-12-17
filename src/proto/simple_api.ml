@@ -11,8 +11,13 @@ type lift_bool =
   | Equalities 
   | All 
 
+type decomp_algorithm =
+  | Eager 
+  | Lazy 
+  | Enumerative 
+
 type decompose_req = {
-  mutable _presence: Pbrt.Bitfield.t; (** presence for 7 fields *)
+  mutable _presence: Pbrt.Bitfield.t; (** presence for 8 fields *)
   mutable session : Session.session option;
   mutable name : string;
   mutable assuming : string;
@@ -23,10 +28,11 @@ type decompose_req = {
   mutable lift_bool : lift_bool;
   mutable string_results : bool;
   mutable timeout : int32;
+  mutable algorithm : decomp_algorithm;
 }
 
 type decompose_req_full_by_name = {
-  mutable _presence: Pbrt.Bitfield.t; (** presence for 5 fields *)
+  mutable _presence: Pbrt.Bitfield.t; (** presence for 6 fields *)
   mutable name : string;
   mutable assuming : string;
   mutable basis : string list;
@@ -34,6 +40,7 @@ type decompose_req_full_by_name = {
   mutable prune : bool;
   mutable ctx_simp : bool;
   mutable lift_bool : lift_bool;
+  mutable algorithm : decomp_algorithm;
 }
 
 type decompose_req_full_local_var_get = {
@@ -123,6 +130,7 @@ type eval_output = {
   mutable success : bool;
   mutable value_as_ocaml : string;
   mutable errors : Error.error list;
+  mutable task : Task.task option;
 }
 
 type proved = {
@@ -355,6 +363,8 @@ let default_session_create_req (): session_create_req =
 
 let default_lift_bool () = (Default:lift_bool)
 
+let default_decomp_algorithm () = (Eager:decomp_algorithm)
+
 let default_decompose_req (): decompose_req =
 {
   _presence=Pbrt.Bitfield.empty;
@@ -368,6 +378,7 @@ let default_decompose_req (): decompose_req =
   lift_bool=default_lift_bool ();
   string_results=false;
   timeout=0l;
+  algorithm=default_decomp_algorithm ();
 }
 
 let default_decompose_req_full_by_name (): decompose_req_full_by_name =
@@ -380,6 +391,7 @@ let default_decompose_req_full_by_name (): decompose_req_full_by_name =
   prune=false;
   ctx_simp=false;
   lift_bool=default_lift_bool ();
+  algorithm=default_decomp_algorithm ();
 }
 
 let default_decompose_req_full_local_var_get (): decompose_req_full_local_var_get =
@@ -468,6 +480,7 @@ let default_eval_output (): eval_output =
   success=false;
   value_as_ocaml="";
   errors=[];
+  task=None;
 }
 
 let default_proved (): proved =
@@ -732,6 +745,7 @@ let[@inline] decompose_req_has_ctx_simp (self:decompose_req) : bool = (Pbrt.Bitf
 let[@inline] decompose_req_has_lift_bool (self:decompose_req) : bool = (Pbrt.Bitfield.get self._presence 4)
 let[@inline] decompose_req_has_string_results (self:decompose_req) : bool = (Pbrt.Bitfield.get self._presence 5)
 let[@inline] decompose_req_has_timeout (self:decompose_req) : bool = (Pbrt.Bitfield.get self._presence 6)
+let[@inline] decompose_req_has_algorithm (self:decompose_req) : bool = (Pbrt.Bitfield.get self._presence 7)
 
 let[@inline] decompose_req_set_session (self:decompose_req) (x:Session.session) : unit =
   self.session <- Some x
@@ -753,6 +767,8 @@ let[@inline] decompose_req_set_string_results (self:decompose_req) (x:bool) : un
   self._presence <- (Pbrt.Bitfield.set self._presence 5); self.string_results <- x
 let[@inline] decompose_req_set_timeout (self:decompose_req) (x:int32) : unit =
   self._presence <- (Pbrt.Bitfield.set self._presence 6); self.timeout <- x
+let[@inline] decompose_req_set_algorithm (self:decompose_req) (x:decomp_algorithm) : unit =
+  self._presence <- (Pbrt.Bitfield.set self._presence 7); self.algorithm <- x
 
 let copy_decompose_req (self:decompose_req) : decompose_req =
   { self with session = self.session }
@@ -768,6 +784,7 @@ let make_decompose_req
   ?(lift_bool:lift_bool option)
   ?(string_results:bool option)
   ?(timeout:int32 option)
+  ?(algorithm:decomp_algorithm option)
   () : decompose_req  =
   let _res = default_decompose_req () in
   (match session with
@@ -796,6 +813,9 @@ let make_decompose_req
   (match timeout with
   | None -> ()
   | Some v -> decompose_req_set_timeout _res v);
+  (match algorithm with
+  | None -> ()
+  | Some v -> decompose_req_set_algorithm _res v);
   _res
 
 let[@inline] decompose_req_full_by_name_has_name (self:decompose_req_full_by_name) : bool = (Pbrt.Bitfield.get self._presence 0)
@@ -803,6 +823,7 @@ let[@inline] decompose_req_full_by_name_has_assuming (self:decompose_req_full_by
 let[@inline] decompose_req_full_by_name_has_prune (self:decompose_req_full_by_name) : bool = (Pbrt.Bitfield.get self._presence 2)
 let[@inline] decompose_req_full_by_name_has_ctx_simp (self:decompose_req_full_by_name) : bool = (Pbrt.Bitfield.get self._presence 3)
 let[@inline] decompose_req_full_by_name_has_lift_bool (self:decompose_req_full_by_name) : bool = (Pbrt.Bitfield.get self._presence 4)
+let[@inline] decompose_req_full_by_name_has_algorithm (self:decompose_req_full_by_name) : bool = (Pbrt.Bitfield.get self._presence 5)
 
 let[@inline] decompose_req_full_by_name_set_name (self:decompose_req_full_by_name) (x:string) : unit =
   self._presence <- (Pbrt.Bitfield.set self._presence 0); self.name <- x
@@ -818,6 +839,8 @@ let[@inline] decompose_req_full_by_name_set_ctx_simp (self:decompose_req_full_by
   self._presence <- (Pbrt.Bitfield.set self._presence 3); self.ctx_simp <- x
 let[@inline] decompose_req_full_by_name_set_lift_bool (self:decompose_req_full_by_name) (x:lift_bool) : unit =
   self._presence <- (Pbrt.Bitfield.set self._presence 4); self.lift_bool <- x
+let[@inline] decompose_req_full_by_name_set_algorithm (self:decompose_req_full_by_name) (x:decomp_algorithm) : unit =
+  self._presence <- (Pbrt.Bitfield.set self._presence 5); self.algorithm <- x
 
 let copy_decompose_req_full_by_name (self:decompose_req_full_by_name) : decompose_req_full_by_name =
   { self with name = self.name }
@@ -830,6 +853,7 @@ let make_decompose_req_full_by_name
   ?(prune:bool option)
   ?(ctx_simp:bool option)
   ?(lift_bool:lift_bool option)
+  ?(algorithm:decomp_algorithm option)
   () : decompose_req_full_by_name  =
   let _res = default_decompose_req_full_by_name () in
   (match name with
@@ -849,6 +873,9 @@ let make_decompose_req_full_by_name
   (match lift_bool with
   | None -> ()
   | Some v -> decompose_req_full_by_name_set_lift_bool _res v);
+  (match algorithm with
+  | None -> ()
+  | Some v -> decompose_req_full_by_name_set_algorithm _res v);
   _res
 
 let[@inline] decompose_req_full_local_var_get_has_name (self:decompose_req_full_local_var_get) : bool = (Pbrt.Bitfield.get self._presence 0)
@@ -1126,6 +1153,7 @@ let make_eval_src_req
 
 let[@inline] eval_output_has_success (self:eval_output) : bool = (Pbrt.Bitfield.get self._presence 0)
 let[@inline] eval_output_has_value_as_ocaml (self:eval_output) : bool = (Pbrt.Bitfield.get self._presence 1)
+let[@inline] eval_output_has_task (self:eval_output) : bool = self.task != None
 
 let[@inline] eval_output_set_success (self:eval_output) (x:bool) : unit =
   self._presence <- (Pbrt.Bitfield.set self._presence 0); self.success <- x
@@ -1133,6 +1161,8 @@ let[@inline] eval_output_set_value_as_ocaml (self:eval_output) (x:string) : unit
   self._presence <- (Pbrt.Bitfield.set self._presence 1); self.value_as_ocaml <- x
 let[@inline] eval_output_set_errors (self:eval_output) (x:Error.error list) : unit =
   self.errors <- x
+let[@inline] eval_output_set_task (self:eval_output) (x:Task.task) : unit =
+  self.task <- Some x
 
 let copy_eval_output (self:eval_output) : eval_output =
   { self with success = self.success }
@@ -1141,6 +1171,7 @@ let make_eval_output
   ?(success:bool option)
   ?(value_as_ocaml:string option)
   ?(errors=[])
+  ?(task:Task.task option)
   () : eval_output  =
   let _res = default_eval_output () in
   (match success with
@@ -1150,6 +1181,9 @@ let make_eval_output
   | None -> ()
   | Some v -> eval_output_set_value_as_ocaml _res v);
   eval_output_set_errors _res errors;
+  (match task with
+  | None -> ()
+  | Some v -> eval_output_set_task _res v);
   _res
 
 let[@inline] proved_has_proof_pp (self:proved) : bool = (Pbrt.Bitfield.get self._presence 0)
@@ -1974,6 +2008,12 @@ let rec pp_lift_bool fmt (v:lift_bool) =
   | Equalities -> Format.fprintf fmt "Equalities"
   | All -> Format.fprintf fmt "All"
 
+let rec pp_decomp_algorithm fmt (v:decomp_algorithm) =
+  match v with
+  | Eager -> Format.fprintf fmt "Eager"
+  | Lazy -> Format.fprintf fmt "Lazy"
+  | Enumerative -> Format.fprintf fmt "Enumerative"
+
 let rec pp_decompose_req fmt (v:decompose_req) = 
   let pp_i fmt () =
     Pbrt.Pp.pp_record_field ~first:true "session" (Pbrt.Pp.pp_option Session.pp_session) fmt v.session;
@@ -1986,6 +2026,7 @@ let rec pp_decompose_req fmt (v:decompose_req) =
     Pbrt.Pp.pp_record_field ~absent:(not (decompose_req_has_lift_bool v)) ~first:false "lift_bool" pp_lift_bool fmt v.lift_bool;
     Pbrt.Pp.pp_record_field ~absent:(not (decompose_req_has_string_results v)) ~first:false "string_results" Pbrt.Pp.pp_bool fmt v.string_results;
     Pbrt.Pp.pp_record_field ~absent:(not (decompose_req_has_timeout v)) ~first:false "timeout" Pbrt.Pp.pp_int32 fmt v.timeout;
+    Pbrt.Pp.pp_record_field ~absent:(not (decompose_req_has_algorithm v)) ~first:false "algorithm" pp_decomp_algorithm fmt v.algorithm;
   in
   Pbrt.Pp.pp_brk pp_i fmt ()
 
@@ -1998,6 +2039,7 @@ let rec pp_decompose_req_full_by_name fmt (v:decompose_req_full_by_name) =
     Pbrt.Pp.pp_record_field ~absent:(not (decompose_req_full_by_name_has_prune v)) ~first:false "prune" Pbrt.Pp.pp_bool fmt v.prune;
     Pbrt.Pp.pp_record_field ~absent:(not (decompose_req_full_by_name_has_ctx_simp v)) ~first:false "ctx_simp" Pbrt.Pp.pp_bool fmt v.ctx_simp;
     Pbrt.Pp.pp_record_field ~absent:(not (decompose_req_full_by_name_has_lift_bool v)) ~first:false "lift_bool" pp_lift_bool fmt v.lift_bool;
+    Pbrt.Pp.pp_record_field ~absent:(not (decompose_req_full_by_name_has_algorithm v)) ~first:false "algorithm" pp_decomp_algorithm fmt v.algorithm;
   in
   Pbrt.Pp.pp_brk pp_i fmt ()
 
@@ -2108,6 +2150,7 @@ let rec pp_eval_output fmt (v:eval_output) =
     Pbrt.Pp.pp_record_field ~absent:(not (eval_output_has_success v)) ~first:true "success" Pbrt.Pp.pp_bool fmt v.success;
     Pbrt.Pp.pp_record_field ~absent:(not (eval_output_has_value_as_ocaml v)) ~first:false "value_as_ocaml" Pbrt.Pp.pp_string fmt v.value_as_ocaml;
     Pbrt.Pp.pp_record_field ~first:false "errors" (Pbrt.Pp.pp_list Error.pp_error) fmt v.errors;
+    Pbrt.Pp.pp_record_field ~first:false "task" (Pbrt.Pp.pp_option Task.pp_task) fmt v.task;
   in
   Pbrt.Pp.pp_brk pp_i fmt ()
 
@@ -2402,6 +2445,12 @@ let rec encode_pb_lift_bool (v:lift_bool) encoder =
   | Equalities -> Pbrt.Encoder.int_as_varint 2 encoder
   | All -> Pbrt.Encoder.int_as_varint 3 encoder
 
+let rec encode_pb_decomp_algorithm (v:decomp_algorithm) encoder =
+  match v with
+  | Eager -> Pbrt.Encoder.int_as_varint (0) encoder
+  | Lazy -> Pbrt.Encoder.int_as_varint 1 encoder
+  | Enumerative -> Pbrt.Encoder.int_as_varint 2 encoder
+
 let rec encode_pb_decompose_req (v:decompose_req) encoder = 
   begin match v.session with
   | Some x -> 
@@ -2445,6 +2494,10 @@ let rec encode_pb_decompose_req (v:decompose_req) encoder =
     Pbrt.Encoder.int32_as_varint v.timeout encoder;
     Pbrt.Encoder.key 10 Pbrt.Varint encoder; 
   );
+  if decompose_req_has_algorithm v then (
+    encode_pb_decomp_algorithm v.algorithm encoder;
+    Pbrt.Encoder.key 11 Pbrt.Varint encoder; 
+  );
   ()
 
 let rec encode_pb_decompose_req_full_by_name (v:decompose_req_full_by_name) encoder = 
@@ -2475,6 +2528,10 @@ let rec encode_pb_decompose_req_full_by_name (v:decompose_req_full_by_name) enco
   if decompose_req_full_by_name_has_lift_bool v then (
     encode_pb_lift_bool v.lift_bool encoder;
     Pbrt.Encoder.key 8 Pbrt.Varint encoder; 
+  );
+  if decompose_req_full_by_name_has_algorithm v then (
+    encode_pb_decomp_algorithm v.algorithm encoder;
+    Pbrt.Encoder.key 9 Pbrt.Varint encoder; 
   );
   ()
 
@@ -2701,6 +2758,12 @@ let rec encode_pb_eval_output (v:eval_output) encoder =
     Pbrt.Encoder.nested Error.encode_pb_error x encoder;
     Pbrt.Encoder.key 10 Pbrt.Bytes encoder; 
   ) v.errors encoder;
+  begin match v.task with
+  | Some x -> 
+    Pbrt.Encoder.nested Task.encode_pb_task x encoder;
+    Pbrt.Encoder.key 11 Pbrt.Bytes encoder; 
+  | None -> ();
+  end;
   ()
 
 let rec encode_pb_proved (v:proved) encoder = 
@@ -3304,6 +3367,13 @@ let rec decode_pb_lift_bool d : lift_bool =
   | 3 -> All
   | _ -> Pbrt.Decoder.malformed_variant "lift_bool"
 
+let rec decode_pb_decomp_algorithm d : decomp_algorithm = 
+  match Pbrt.Decoder.int_as_varint d with
+  | 0 -> Eager
+  | 1 -> Lazy
+  | 2 -> Enumerative
+  | _ -> Pbrt.Decoder.malformed_variant "decomp_algorithm"
+
 let rec decode_pb_decompose_req d =
   let v = default_decompose_req () in
   let continue__= ref true in
@@ -3364,6 +3434,11 @@ let rec decode_pb_decompose_req d =
     end
     | Some (10, pk) -> 
       Pbrt.Decoder.unexpected_payload_message "decompose_req" 10 pk
+    | Some (11, Pbrt.Varint) -> begin
+      decompose_req_set_algorithm v (decode_pb_decomp_algorithm d);
+    end
+    | Some (11, pk) -> 
+      Pbrt.Decoder.unexpected_payload_message "decompose_req" 11 pk
     | Some (_, payload_kind) -> Pbrt.Decoder.skip d payload_kind
   done;
   (v : decompose_req)
@@ -3413,6 +3488,11 @@ let rec decode_pb_decompose_req_full_by_name d =
     end
     | Some (8, pk) -> 
       Pbrt.Decoder.unexpected_payload_message "decompose_req_full_by_name" 8 pk
+    | Some (9, Pbrt.Varint) -> begin
+      decompose_req_full_by_name_set_algorithm v (decode_pb_decomp_algorithm d);
+    end
+    | Some (9, pk) -> 
+      Pbrt.Decoder.unexpected_payload_message "decompose_req_full_by_name" 9 pk
     | Some (_, payload_kind) -> Pbrt.Decoder.skip d payload_kind
   done;
   (v : decompose_req_full_by_name)
@@ -3747,6 +3827,11 @@ let rec decode_pb_eval_output d =
     end
     | Some (10, pk) -> 
       Pbrt.Decoder.unexpected_payload_message "eval_output" 10 pk
+    | Some (11, Pbrt.Bytes) -> begin
+      eval_output_set_task v (Task.decode_pb_task (Pbrt.Decoder.nested d));
+    end
+    | Some (11, pk) -> 
+      Pbrt.Decoder.unexpected_payload_message "eval_output" 11 pk
     | Some (_, payload_kind) -> Pbrt.Decoder.skip d payload_kind
   done;
   (v : eval_output)
@@ -4692,6 +4777,12 @@ let rec encode_json_lift_bool (v:lift_bool) =
   | Equalities -> `String "Equalities"
   | All -> `String "All"
 
+let rec encode_json_decomp_algorithm (v:decomp_algorithm) = 
+  match v with
+  | Eager -> `String "Eager"
+  | Lazy -> `String "Lazy"
+  | Enumerative -> `String "Enumerative"
+
 let rec encode_json_decompose_req (v:decompose_req) = 
   let assoc = ref [] in
   assoc := (match v.session with
@@ -4726,6 +4817,9 @@ let rec encode_json_decompose_req (v:decompose_req) =
   if decompose_req_has_timeout v then (
     assoc := ("timeout", Pbrt_yojson.make_int (Int32.to_int v.timeout)) :: !assoc;
   );
+  if decompose_req_has_algorithm v then (
+    assoc := ("algorithm", encode_json_decomp_algorithm v.algorithm) :: !assoc;
+  );
   `Assoc !assoc
 
 let rec encode_json_decompose_req_full_by_name (v:decompose_req_full_by_name) = 
@@ -4752,6 +4846,9 @@ let rec encode_json_decompose_req_full_by_name (v:decompose_req_full_by_name) =
   );
   if decompose_req_full_by_name_has_lift_bool v then (
     assoc := ("liftBool", encode_json_lift_bool v.lift_bool) :: !assoc;
+  );
+  if decompose_req_full_by_name_has_algorithm v then (
+    assoc := ("algorithm", encode_json_decomp_algorithm v.algorithm) :: !assoc;
   );
   `Assoc !assoc
 
@@ -4916,6 +5013,9 @@ let rec encode_json_eval_output (v:eval_output) =
     let l = v.errors |> List.map Error.encode_json_error in
     ("errors", `List l) :: !assoc 
   );
+  assoc := (match v.task with
+    | None -> !assoc
+    | Some v -> ("task", Task.encode_json_task v) :: !assoc);
   `Assoc !assoc
 
 let rec encode_json_proved (v:proved) = 
@@ -5380,6 +5480,13 @@ let rec decode_json_lift_bool json =
   | `String "All" -> (All : lift_bool)
   | _ -> Pbrt_yojson.E.malformed_variant "lift_bool"
 
+let rec decode_json_decomp_algorithm json =
+  match json with
+  | `String "Eager" -> (Eager : decomp_algorithm)
+  | `String "Lazy" -> (Lazy : decomp_algorithm)
+  | `String "Enumerative" -> (Enumerative : decomp_algorithm)
+  | _ -> Pbrt_yojson.E.malformed_variant "decomp_algorithm"
+
 let rec decode_json_decompose_req d =
   let v = default_decompose_req () in
   let assoc = match d with
@@ -5413,6 +5520,8 @@ let rec decode_json_decompose_req d =
       decompose_req_set_string_results v (Pbrt_yojson.bool json_value "decompose_req" "string_results")
     | ("timeout", json_value) -> 
       decompose_req_set_timeout v (Pbrt_yojson.int32 json_value "decompose_req" "timeout")
+    | ("algorithm", json_value) -> 
+      decompose_req_set_algorithm v ((decode_json_decomp_algorithm json_value))
     
     | (_, _) -> () (*Unknown fields are ignored*)
   ) assoc;
@@ -5428,6 +5537,7 @@ let rec decode_json_decompose_req d =
     lift_bool = v.lift_bool;
     string_results = v.string_results;
     timeout = v.timeout;
+    algorithm = v.algorithm;
   } : decompose_req)
 
 let rec decode_json_decompose_req_full_by_name d =
@@ -5457,6 +5567,8 @@ let rec decode_json_decompose_req_full_by_name d =
       decompose_req_full_by_name_set_ctx_simp v (Pbrt_yojson.bool json_value "decompose_req_full_by_name" "ctx_simp")
     | ("liftBool", json_value) -> 
       decompose_req_full_by_name_set_lift_bool v ((decode_json_lift_bool json_value))
+    | ("algorithm", json_value) -> 
+      decompose_req_full_by_name_set_algorithm v ((decode_json_decomp_algorithm json_value))
     
     | (_, _) -> () (*Unknown fields are ignored*)
   ) assoc;
@@ -5469,6 +5581,7 @@ let rec decode_json_decompose_req_full_by_name d =
     prune = v.prune;
     ctx_simp = v.ctx_simp;
     lift_bool = v.lift_bool;
+    algorithm = v.algorithm;
   } : decompose_req_full_by_name)
 
 let rec decode_json_decompose_req_full_local_var_get d =
@@ -5774,6 +5887,8 @@ let rec decode_json_eval_output d =
         | json_value -> (Error.decode_json_error json_value)
       ) l;
     end
+    | ("task", json_value) -> 
+      eval_output_set_task v (Task.decode_json_task json_value)
     
     | (_, _) -> () (*Unknown fields are ignored*)
   ) assoc;
@@ -5782,6 +5897,7 @@ let rec decode_json_eval_output d =
     success = v.success;
     value_as_ocaml = v.value_as_ocaml;
     errors = v.errors;
+    task = v.task;
   } : eval_output)
 
 let rec decode_json_proved d =

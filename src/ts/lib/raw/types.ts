@@ -1999,6 +1999,34 @@ export function Common_Decomp_lift_bool_of_twine(d: twine.Decoder, off: offset):
   }
 }
 
+// clique Imandrax_api_common.Decomp.algorithm (cached: false)
+// def Imandrax_api_common.Decomp.algorithm (mangled name: "Common_Decomp_algorithm")
+export class Common_Decomp_algorithm_Eager {
+  constructor(){}
+}
+export class Common_Decomp_algorithm_Lazy {
+  constructor(){}
+}
+export class Common_Decomp_algorithm_Enumerative {
+  constructor(){}
+}
+export type Common_Decomp_algorithm = Common_Decomp_algorithm_Eager| Common_Decomp_algorithm_Lazy| Common_Decomp_algorithm_Enumerative
+
+export function Common_Decomp_algorithm_of_twine(d: twine.Decoder, off: offset): Common_Decomp_algorithm {
+  const c = d.get_cstor(off)
+  switch (c.cstor_idx) {
+   case 0:
+     return new Common_Decomp_algorithm_Eager()
+   case 1:
+     return new Common_Decomp_algorithm_Lazy()
+   case 2:
+     return new Common_Decomp_algorithm_Enumerative()
+   default:
+      throw new twine.TwineError({msg: `expected Common_Decomp_algorithm, got invalid constructor ${c.cstor_idx}`, offset: off})
+
+  }
+}
+
 // clique Imandrax_api_common.Decomp.t_ (cached: false)
 // def Imandrax_api_common.Decomp.t_ (mangled name: "Common_Decomp_t_")
 export class Common_Decomp_t_ {
@@ -2009,12 +2037,13 @@ export class Common_Decomp_t_ {
     public rule_specs:Uid_set,
     public ctx_simp:boolean,
     public lift_bool:Common_Decomp_lift_bool,
-    public prune:boolean) {}
+    public prune:boolean,
+    public algorithm:undefined | Common_Decomp_algorithm) {}
 }
 
 export function Common_Decomp_t__of_twine(d: twine.Decoder, off: offset): Common_Decomp_t_ {
   const fields = d.get_array(off).toArray()
-  checkArrayLength(off, fields, 7)
+  checkArrayLength(off, fields, 8)
   const f_id = Uid_of_twine(d, fields[0])
   const assuming = twine.optional(d,  ((d:twine.Decoder,off:offset) => Uid_of_twine(d, off)), fields[1])
   const basis = Uid_set_of_twine(d, fields[2])
@@ -2022,7 +2051,8 @@ export function Common_Decomp_t__of_twine(d: twine.Decoder, off: offset): Common
   const ctx_simp = d.get_bool(fields[4])
   const lift_bool = Common_Decomp_lift_bool_of_twine(d, fields[5])
   const prune = d.get_bool(fields[6])
-  return new Common_Decomp_t_(f_id, assuming, basis, rule_specs, ctx_simp, lift_bool, prune)
+  const algorithm = twine.optional(d,  ((d:twine.Decoder,off:offset) => Common_Decomp_algorithm_of_twine(d, off)), fields[7])
+  return new Common_Decomp_t_(f_id, assuming, basis, rule_specs, ctx_simp, lift_bool, prune, algorithm)
 }
 
 // clique Imandrax_api_common.Decl.t_poly (cached: false)
@@ -2839,12 +2869,13 @@ export class Mir_Decomp {
     public rule_specs:Uid_set,
     public ctx_simp:boolean,
     public lift_bool:Common_Decomp_lift_bool,
-    public prune:boolean) {}
+    public prune:boolean,
+    public algorithm:undefined | Common_Decomp_algorithm) {}
 }
 
 export function Mir_Decomp_of_twine(d: twine.Decoder, off: offset): Mir_Decomp {
   const fields = d.get_array(off).toArray()
-  checkArrayLength(off, fields, 7)
+  checkArrayLength(off, fields, 8)
   const f_id = Uid_of_twine(d, fields[0])
   const assuming = twine.optional(d,  ((d:twine.Decoder,off:offset) => Uid_of_twine(d, off)), fields[1])
   const basis = Uid_set_of_twine(d, fields[2])
@@ -2852,7 +2883,8 @@ export function Mir_Decomp_of_twine(d: twine.Decoder, off: offset): Mir_Decomp {
   const ctx_simp = d.get_bool(fields[4])
   const lift_bool = Common_Decomp_lift_bool_of_twine(d, fields[5])
   const prune = d.get_bool(fields[6])
-  return new Mir_Decomp(f_id, assuming, basis, rule_specs, ctx_simp, lift_bool, prune)
+  const algorithm = twine.optional(d,  ((d:twine.Decoder,off:offset) => Common_Decomp_algorithm_of_twine(d, off)), fields[7])
+  return new Mir_Decomp(f_id, assuming, basis, rule_specs, ctx_simp, lift_bool, prune, algorithm)
 }
 
 // clique Imandrax_api_mir.Decl.t (cached: false)
