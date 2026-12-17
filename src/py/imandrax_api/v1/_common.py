@@ -45,6 +45,10 @@ def check_timeout(timeout: object, default: float) -> float:
     """`timeout`, or `default` when it is `None`; a timeout is a positive number of seconds
 
     An invalid timeout is the caller's error: it raises before any request is sent.
+
+    Raises:
+        TypeError: `timeout` is not a number, or is a `bool`.
+        ValueError: `timeout` is zero, negative or NaN.
     """
     if timeout is None:
         return default
