@@ -25,15 +25,10 @@ class ApiVersionMismatchError(ImandraXError):
 
 
 def api_version_error(ex: TwirpServerException) -> ApiVersionMismatchError | None:
-    """The error to raise for `ex` from `create_session` or `open_session`, if it is an API
-    version mismatch (spec 4.2)
+    """The error to raise if `ex`, from `create_session` or `open_session`, is an API version
+    mismatch
 
-    A server rejects an API version it doesn't support with `invalid_argument`. In front of the
-    deployed servers, a gateway routes each request by its `x-api-version` header, and answers a
-    version it has no server for with a bare 404: `bad_route`, as an error from an intermediary. A
-    wrong URL gets the same 404; only the body, which is the gateway's text, differs, so it isn't
-    read, and the message also says to check the URL. Only session requests are checked, so a 404
-    elsewhere keeps its own meaning.
+    A 404 from an intermediary may also be a wrong URL, so its message says to check the URL.
     """
     msg = f"API version mismatch: the server rejected API version {api_types_version.api_types_version}. Try upgrading the imandrax-api package."
     if ex.code == Errors.InvalidArgument and not is_session_not_found(ex):
