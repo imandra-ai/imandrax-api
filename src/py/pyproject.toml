@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "imandrax_api"
-version = "0.21.0.2"
+version = "0.21.0.3"
 description = "Imandrax API client library"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -32,15 +32,18 @@ imandrax_api = ["py.typed"]
 strict = ["**"]
 venvPath = "."
 venv = ".venv"
-extraPaths = ["imandrax-api/src"]
-# generated protobuf/twirp code and the untyped twirp runtime
-ignore = ["imandrax_api/bindings", "imandrax_api/twirp"]
+# `tests/twirp`: the stub server tests import, as in pytest's `pythonpath`
+extraPaths = ["imandrax-api/src", "tests/twirp"]
+# generated protobuf/twirp code, and the unused server side of the vendored twirp runtime
+ignore = ["imandrax_api/bindings", "imandrax_api/twirp/hook.py"]
 
 [tool.pytest.ini_options]
 # Test directories have no `__init__.py`; the default "prepend" mode would
 # import two test files of the same name, in different directories, as one module.
 addopts = "--import-mode=importlib"
 testpaths = ["tests"]
+# importable helper modules for tests; importlib mode doesn't put test dirs on `sys.path`
+pythonpath = ["tests/twirp"]
 markers = ["network: talks to an ImandraX server and needs an API key"]
 
 [tool.ruff]
@@ -50,8 +53,8 @@ target-version = "py312"
 exclude = [
     "imandrax_api/lib/__init__.py",
     "imandrax_api/bindings/",
-    # vendored from twirpy
-    "imandrax_api/twirp/",
+    # vendored from twirpy; server side, unused
+    "imandrax_api/twirp/hook.py",
 ]
 
 [tool.ruff.format]

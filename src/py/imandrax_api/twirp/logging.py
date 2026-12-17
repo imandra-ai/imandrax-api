@@ -1,11 +1,12 @@
-import os
 import logging
+import os
+from typing import Any
 
 import structlog
 from structlog.stdlib import LoggerFactory, add_log_level
 
 
-def configure(force = False):
+def configure(force: bool = False) -> None:
     """
     Configures logging & structlog modules
 
@@ -17,7 +18,7 @@ def configure(force = False):
         return
 
     # Check whether debug flag is set
-    debug = os.environ.get('DEBUG_MODE', False)
+    debug = os.environ.get("DEBUG_MODE")
     # Set appropriate log level
     if debug:
         log_level = logging.DEBUG
@@ -26,28 +27,28 @@ def configure(force = False):
 
     # Set logging config
     logging.basicConfig(
-        level = log_level,
-        format = "%(message)s",
+        level=log_level,
+        format="%(message)s",
     )
 
     # Configure structlog
     structlog.configure(
-        logger_factory = LoggerFactory(),
-        processors = [
+        logger_factory=LoggerFactory(),
+        processors=[
             add_log_level,
             # Add timestamp
-            structlog.processors.TimeStamper('iso'),
+            structlog.processors.TimeStamper("iso"),
             # Add stack information
             structlog.processors.StackInfoRenderer(),
             # Set exception field using exec info
             structlog.processors.format_exc_info,
             # Render event_dict as JSON
-            structlog.processors.JSONRenderer()
-        ]
+            structlog.processors.JSONRenderer(),
+        ],
     )
 
 
-def get_logger(**kwargs):
+def get_logger(**kwargs: Any) -> Any:
     """
     Get the structlog logger
     """

@@ -1,10 +1,10 @@
-import asyncio
-import json
+from typing import Any
 
 import aiohttp  # type: ignore[import-not-found]
+from google.protobuf.message import Message
 
-from . import exceptions
-from . import errors
+from . import errors, exceptions
+from .context import Context
 
 
 class AsyncTwirpClient:
@@ -13,7 +13,7 @@ class AsyncTwirpClient:
         address: str,
         server_path_prefix: str,
         session: aiohttp.ClientSession,
-        timeout=5,
+        timeout: float = 5,
     ) -> None:
         self._address = address
         self._session = session
@@ -21,7 +21,17 @@ class AsyncTwirpClient:
         self._server_path_prefix = server_path_prefix
         self._timeout: aiohttp.ClientTimeout = aiohttp.ClientTimeout(total=timeout)
 
-    async def _make_request(self, *, url, ctx, request, response_obj, **kwargs):
+    async def _make_request(
+        self,
+        *,
+        url: str,
+        ctx: Context,
+        request: Message,
+        response_obj: type[Message],
+        **kwargs: Any,
+    ) -> Any:
+        # `Any`, not the type of `response_obj`: generated clients get that from the protobuf
+        # symbol database, where it is only `type[Message]`
         headers = ctx.get_headers()
         if "timeout" not in kwargs:
             kwargs["timeout"] = self._timeout
@@ -29,34 +39,28 @@ class AsyncTwirpClient:
             headers.update(kwargs["headers"])
         kwargs["headers"] = headers
         kwargs["headers"]["Content-Type"] = "application/protobuf"
+        # don't follow redirects: a Twirp server never redirects, so a 3xx is reported as an error
+        kwargs["allow_redirects"] = False
 
         try:
             async with await self._session.post(
                 url=self._address + url, data=request.SerializeToString(), **kwargs
             ) as resp:
                 if resp.status == 200:
-                    response = response_obj()
-                    response.ParseFromString(await resp.read())
-                    return response
-                try:
-                    raise exceptions.TwirpServerException(
-                        code=resp.status,
-                        message=resp.reason,
-                        meta={"body": await resp.json()},
+                    return exceptions.decode_response(
+                        resp.headers, await resp.read(), response_obj
                     )
-                except (aiohttp.ContentTypeError, json.JSONDecodeError):
-                    raise exceptions.twirp_error_from_intermediary(
-                        resp.status, resp.reason, resp.headers, await resp.text()
-                    ) from None
-        except asyncio.TimeoutError as e:
+                raise exceptions.twirp_error_of_response(
+                    resp.status, resp.reason, resp.headers, await resp.read()
+                )
+        except TimeoutError as e:
             raise exceptions.TwirpServerException(
                 code=errors.Errors.DeadlineExceeded,
                 message=str(e) or "request timeout",
-                meta={"original_exception": e},
-            )
-        except aiohttp.ServerConnectionError as e:
+            ) from e
+        # a network failure: no connection, a dropped one, or a body cut short
+        except (aiohttp.ClientConnectionError, aiohttp.ClientPayloadError) as e:
             raise exceptions.TwirpServerException(
                 code=errors.Errors.Unavailable,
                 message=str(e),
-                meta={"original_exception": e},
-            )
+            ) from e
