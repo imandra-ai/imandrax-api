@@ -216,6 +216,9 @@ accept or reject verdict as the reference.
 - A client MUST send the version of the API types it was generated for
   (`src/core/API_TYPES_VERSION`) in the `x-api-version` header of every request.
 - The version MUST come from the same `API_TYPES_VERSION` as the lib types.
+- A version the server does not support is rejected when the session is created or reopened: by a
+  server with `invalid_argument`, and by the deployed gateway, which routes each request by its
+  `x-api-version` header, with a bare HTTP 404 (4.2).
 
 ### Checklist
 
@@ -375,8 +378,14 @@ objects; listing and downloading artifacts by hand is there for what the wrapper
   an API key and/or an auth token, the API key taking precedence when both are given.
 - Connecting MUST create a session, or reopen a given session id, optionally creating a new one if
   it is not found.
-- A server rejecting the client's API version (2.5) MUST surface as an error telling the user to
-  upgrade the client.
+- A server rejecting the client's API version (2.5) MUST surface as the API version mismatch error
+  (4.6), telling the user to upgrade the client. A client MUST treat these replies to
+  `create_session` and `open_session`, and only to them, as a mismatch:
+  - `invalid_argument`, unless it says the session was not found;
+  - an HTTP 404 from an intermediary (`bad_route`, 2.1). The deployed gateway answers a version it
+    has no server for this way, and a wrong URL gets the same reply, so the error MUST also say to
+    check the URL. A client MUST NOT tell the two apart by the 404's body: that text comes from
+    the gateway, not the API, and can change.
 - Closing MUST end the session, once, even when called concurrently or repeatedly. The client MUST
   support the language's scoped-resource construct (a context manager, `await using`, ...).
 - The clients take the API key as an argument. Examples and tests read it from
@@ -704,12 +713,12 @@ OCaml defines the types and is the server's own language, so it has no column.
 | Wrapper types (3.1, 3.7)                  | ✓      | ✓          | n/a  |
 | Value equality, value maps and sets (3.3) | ✓      | B          | n/a  |
 | Shared nodes (3.4)                        | ✓      | ✓          | n/a  |
-| Connecting, sessions, scoped close (4.2)  | ◐      | ◐          | n/a  |
+| Connecting, sessions, scoped close (4.2)  | ✓      | ✓          | n/a  |
 | RPC methods (4.3)                         | ✓      | ✓          | n/a  |
-| Synchronous client (4.4)                  | ◐      | B          | n/a  |
-| Asynchronous client (4.4)                 | ◐      | ✓          | n/a  |
+| Synchronous client (4.4)                  | ✓      | B          | n/a  |
+| Asynchronous client (4.4)                 | ✓      | ✓          | n/a  |
 | Lazy task fetching, `set_client` (4.5)    | ✓      | ✓          | n/a  |
-| Errors (4.6)                              | ◐      | ✓          | n/a  |
+| Errors (4.6)                              | ✓      | ✓          | n/a  |
 | MIR DB lookups and search (5)             | ✓      | ✓          | n/a  |
 | Printers (6.1)                            | ✓      | ✓          | n/a  |
 | Uid name switch (6.1)                     | ✓      | ✓          | n/a  |
@@ -722,12 +731,6 @@ OCaml defines the types and is the server's own language, so it has no column.
 Partial support (◐):
 
 - Twirp RPC layer, TypeScript: the `Content-Type` of a 200 reply is not checked.
-- Connecting, Python: an API version mismatch is not detected. TypeScript: it is detected only from
-  an `invalid_argument` reply to `create_session`, but the server answers an unknown version with
-  an HTTP 404 (`bad_route` from an intermediary), on every call.
-- Synchronous and asynchronous clients, Python: `status` takes no timeout.
-- Errors, Python: transport errors and the closed-client errors do not derive from
-  `ImandraXError`, and there is no API version mismatch error.
 
 ## Appendix B. Deliberate differences
 
