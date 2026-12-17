@@ -227,7 +227,10 @@ let never_crashes (dec : P.t) =
 
 (** Whether the reference rejected a number only because it does not fit in
     OCaml's 63-bit int: imandrakit reads tag numbers, constructor indexes and
-    lengths into one, which is OCaml's limit, not twine's. *)
+    lengths into one, which is OCaml's limit, not twine's. This matches the
+    message of [int_of_int64_] in imandrakit's [src/twine/decode.ml] (and not
+    its "does not fit in int64"): revisit it if that wording changes or
+    imandrakit gives a structured error for it. *)
 let beyond_ocaml_int msg = String.ends_with ~suffix:"does not fit in int" msg
 
 (** Verdicts are compared, and values when both accept. Error messages are not:
