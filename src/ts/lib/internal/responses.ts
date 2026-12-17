@@ -13,6 +13,7 @@ import * as twine from "../raw/twine.js";
 import * as lib from "../raw/types.js";
 import {
   DecompositionTask,
+  EvaluationTask,
   ProofObligationTask,
   type ArtifactSource,
   type Task,
@@ -491,14 +492,16 @@ export class EvalOutput {
     readonly asOcaml: string | undefined,
     /** Errors reported during evaluation */
     readonly errors: readonly ErrorInfo[],
+    readonly task: EvaluationTask,
     readonly raw: simplePb.EvalOutput,
   ) {}
 
-  static ofRaw(x: simplePb.EvalOutput): EvalOutput {
+  static ofRaw(x: simplePb.EvalOutput, client?: ArtifactSource): EvalOutput {
     return new EvalOutput(
       x.success,
       x.valueAsOcaml,
       x.errors.map((e) => ErrorInfo.ofRaw(e)),
+      taskOfRawAs(requireTask(x.task), EvaluationTask, client),
       x,
     );
   }
@@ -535,7 +538,7 @@ export class EvalSrcResponse {
       x.errors.map((e) => ErrorInfo.ofRaw(e)),
       x.tasks.map((t) => taskOfRaw(t, client)),
       x.poResults.map((r) => ProofObligationResult.ofRaw(r, client)),
-      x.evalResults.map((r) => EvalOutput.ofRaw(r)),
+      x.evalResults.map((r) => EvalOutput.ofRaw(r, client)),
       x.decompResults.map((r) => DecompositionResult.ofRaw(r, client)),
       x,
     );

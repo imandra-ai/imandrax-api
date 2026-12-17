@@ -192,14 +192,16 @@ class EvalSrcReq(_message.Message):
     def __init__(self, session: _Optional[_Union[_session_pb2.Session, _Mapping]] = ..., src: _Optional[str] = ..., async_only: bool = ..., task_filter: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class EvalOutput(_message.Message):
-    __slots__ = ("success", "value_as_ocaml", "errors")
+    __slots__ = ("success", "value_as_ocaml", "errors", "task")
     SUCCESS_FIELD_NUMBER: _ClassVar[int]
     VALUE_AS_OCAML_FIELD_NUMBER: _ClassVar[int]
     ERRORS_FIELD_NUMBER: _ClassVar[int]
+    TASK_FIELD_NUMBER: _ClassVar[int]
     success: bool
     value_as_ocaml: str
     errors: _containers.RepeatedCompositeFieldContainer[_error_pb2.Error]
-    def __init__(self, success: bool = ..., value_as_ocaml: _Optional[str] = ..., errors: _Optional[_Iterable[_Union[_error_pb2.Error, _Mapping]]] = ...) -> None: ...
+    task: _task_pb2.Task
+    def __init__(self, success: bool = ..., value_as_ocaml: _Optional[str] = ..., errors: _Optional[_Iterable[_Union[_error_pb2.Error, _Mapping]]] = ..., task: _Optional[_Union[_task_pb2.Task, _Mapping]] = ...) -> None: ...
 
 class EvalRes(_message.Message):
     __slots__ = ("success", "messages", "errors", "tasks", "po_results", "eval_results", "decomp_results")

@@ -161,7 +161,9 @@ describe("EvalSrcResponse", () => {
           { instance: { model: model("x = 1") }, task: PO_TASK },
           { testOk: {}, task: PO_TASK },
         ],
-        evalResults: [{ success: true, valueAsOcaml: "3", errors: [] }],
+        evalResults: [
+          { success: true, valueAsOcaml: "3", errors: [], task: rawTask("e", TaskKind.TASK_EVAL) },
+        ],
         decompResults: [{ task: rawTask("d", TaskKind.TASK_DECOMP) }],
       }),
     );
@@ -192,6 +194,8 @@ describe("EvalSrcResponse", () => {
     expect([testOk!.outcome, testOk!.proved, testOk!.found]).toEqual(["testOk", false, false]);
 
     expect(r.evalResults[0]).toMatchObject({ success: true, asOcaml: "3" });
+    expect(r.evalResults[0]!.task).toBeInstanceOf(EvaluationTask);
+    expect(r.evalResults[0]!.task!.id.id).toBe("e");
     expect(r.decompResults[0]!.task).toBeInstanceOf(DecompositionTask);
     expect(r.decompResults[0]!.success).toBe(false);
     expect(r.decompResults[0]!.decomposition).toBeUndefined();
@@ -200,6 +204,12 @@ describe("EvalSrcResponse", () => {
   test("a proof obligation result without a task is an UnexpectedResponseError", () => {
     expect(() =>
       EvalSrcResponse.ofRaw(simplePb.EvalRes.fromPartial({ poResults: [{ proof: {} }] })),
+    ).toThrow(UnexpectedResponseError);
+  });
+
+  test("an eval output without a task is an UnexpectedResponseError", () => {
+    expect(() =>
+      EvalSrcResponse.ofRaw(simplePb.EvalRes.fromPartial({ evalResults: [{ success: true }] })),
     ).toThrow(UnexpectedResponseError);
   });
 });

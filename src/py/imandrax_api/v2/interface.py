@@ -2233,6 +2233,15 @@ def _task_of_raw_as[T: Task](
     return task
 
 
+def _require_task(
+    x: simple_api_pb2.PO_Res | simple_api_pb2.EvalOutput,
+) -> task_pb2.Task:
+    """The task of a response that must carry one"""
+    if not x.HasField("task"):
+        raise UnexpectedResponseError("Response has no task")
+    return x.task
+
+
 @dataclass(slots=True, frozen=True)
 class Origin:
     """Where a task came from"""
@@ -2334,7 +2343,7 @@ class ProofObligationResult:
         return cls(
             res=res,
             errors=tuple(Error.of_raw(e) for e in x.errors),
-            task=_task_of_raw_as(x.task, ProofObligationTask, client),
+            task=_task_of_raw_as(_require_task(x), ProofObligationTask, client),
             origin=Origin.of_raw(x.origin),
             _raw=x,
         )
@@ -2462,14 +2471,20 @@ class EvalOutput:
     """The value printed as OCaml, if available"""
     errors: tuple[Error, ...]
     """Errors reported during evaluation"""
+    task: EvaluationTask
     _raw: simple_api_pb2.EvalOutput = field(repr=False, compare=False)
 
     @classmethod
-    def of_raw(cls, x: simple_api_pb2.EvalOutput) -> EvalOutput:
+    def of_raw(
+        cls,
+        x: simple_api_pb2.EvalOutput,
+        client: Client | AsyncClient | None = None,
+    ) -> EvalOutput:
         return cls(
             success=x.success,
             as_ocaml=x.value_as_ocaml if x.HasField("value_as_ocaml") else None,
             errors=tuple(Error.of_raw(e) for e in x.errors),
+            task=_task_of_raw_as(_require_task(x), EvaluationTask, client),
             _raw=x,
         )
 
@@ -2506,7 +2521,7 @@ class EvalSrcResponse:
             po_results=tuple(
                 ProofObligationResult.of_raw(r, client) for r in x.po_results
             ),
-            eval_results=tuple(EvalOutput.of_raw(r) for r in x.eval_results),
+            eval_results=tuple(EvalOutput.of_raw(r, client) for r in x.eval_results),
             decomp_results=tuple(
                 DecompositionResult.of_raw(r, client) for r in x.decomp_results
             ),

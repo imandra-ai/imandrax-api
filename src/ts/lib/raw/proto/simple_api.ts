@@ -260,6 +260,8 @@ export interface EvalOutput {
   /** result as a OCaml value, if any */
   valueAsOcaml?: string | undefined;
   errors: Error[];
+  /** the ID of the task */
+  task: Task | undefined;
 }
 
 export interface EvalRes {
@@ -2104,7 +2106,7 @@ export const EvalSrcReq: MessageFns<EvalSrcReq> = {
 };
 
 function createBaseEvalOutput(): EvalOutput {
-  return { success: false, valueAsOcaml: undefined, errors: [] };
+  return { success: false, valueAsOcaml: undefined, errors: [], task: undefined };
 }
 
 export const EvalOutput: MessageFns<EvalOutput> = {
@@ -2117,6 +2119,9 @@ export const EvalOutput: MessageFns<EvalOutput> = {
     }
     for (const v of message.errors) {
       Error.encode(v!, writer.uint32(82).fork()).join();
+    }
+    if (message.task !== undefined) {
+      Task.encode(message.task, writer.uint32(90).fork()).join();
     }
     return writer;
   },
@@ -2152,6 +2157,14 @@ export const EvalOutput: MessageFns<EvalOutput> = {
           message.errors.push(Error.decode(reader, reader.uint32()));
           continue;
         }
+        case 11: {
+          if (tag !== 90) {
+            break;
+          }
+
+          message.task = Task.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -2166,6 +2179,7 @@ export const EvalOutput: MessageFns<EvalOutput> = {
       success: isSet(object.success) ? globalThis.Boolean(object.success) : false,
       valueAsOcaml: isSet(object.valueAsOcaml) ? globalThis.String(object.valueAsOcaml) : undefined,
       errors: globalThis.Array.isArray(object?.errors) ? object.errors.map((e: any) => Error.fromJSON(e)) : [],
+      task: isSet(object.task) ? Task.fromJSON(object.task) : undefined,
     };
   },
 
@@ -2180,6 +2194,9 @@ export const EvalOutput: MessageFns<EvalOutput> = {
     if (message.errors?.length) {
       obj.errors = message.errors.map((e) => Error.toJSON(e));
     }
+    if (message.task !== undefined) {
+      obj.task = Task.toJSON(message.task);
+    }
     return obj;
   },
 
@@ -2191,6 +2208,7 @@ export const EvalOutput: MessageFns<EvalOutput> = {
     message.success = object.success ?? false;
     message.valueAsOcaml = object.valueAsOcaml ?? undefined;
     message.errors = object.errors?.map((e) => Error.fromPartial(e)) || [];
+    message.task = (object.task !== undefined && object.task !== null) ? Task.fromPartial(object.task) : undefined;
     return message;
   },
 };

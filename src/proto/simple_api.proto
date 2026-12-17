@@ -221,6 +221,9 @@ message EvalOutput {
   optional string value_as_ocaml = 2;
 
   repeated Error errors = 10;
+
+  // the ID of the task
+  imandrax.task.Task task = 11;
 }
 
 message EvalRes {
