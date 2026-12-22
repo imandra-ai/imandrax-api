@@ -118,6 +118,7 @@ nav:
   - Home: index.md
   - interface: api/interface.md
   - mir: api/mir.md
+  - mir_printer: api/mir_printer.md
   - evaluation_values: api/evaluation_values.md
   - uid_print_style: api/uid_print_style.md
   - decomp: api/decomp.md
