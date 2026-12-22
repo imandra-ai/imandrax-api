@@ -6,6 +6,7 @@
  *
  * - `@imandra/imandrax-api/tasks`: the tasks a request starts, and their data and results
  * - `@imandra/imandrax-api/mir`: terms, types, declarations and models
+ * - `@imandra/imandrax-api/mir_printer`: printing terms and types, with options and overrides
  * - `@imandra/imandrax-api/proof`: proofs
  * - `@imandra/imandrax-api/report`: reports of proof attempts and decompositions
  * - `@imandra/imandrax-api/decomp`: decomposition requests and their regions

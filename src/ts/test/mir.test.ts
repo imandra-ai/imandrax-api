@@ -209,19 +209,19 @@ describe("constants", () => {
     expect(f(1)).toBe("1.0");
     expect(f(-2.5)).toBe("-2.5");
     expect(f(0.1)).toBe("0.1");
-    expect(f(1e16)).toBe("10000000000000000.0");
+    expect(f(1e16)).toBe("1e+16");
     expect(f(1e21)).toBe("1e+21");
     expect(f(123456789012345.0)).toBe("123456789012345.0");
-    expect(f(1e-7)).toBe("1e-7");
+    expect(f(1e-7)).toBe("1e-07");
     expect(f(0.0001)).toBe("0.0001");
-    expect(f(Infinity)).toBe("Infinity");
-    expect(f(NaN)).toBe("NaN");
-    expect(f(-0)).toBe("0.0");
+    expect(f(Infinity)).toBe("inf");
+    expect(f(NaN)).toBe("nan");
+    expect(f(-0)).toBe("-0.0");
   });
 
-  test("rational constants print as num/den", () => {
+  test("rational constants print as reals", () => {
     const t = termOfLib(constTerm(new lib.Const_Const_q([4n, 2n]), REAL));
-    expect(`${t}`).toBe("2/1");
+    expect(`${t}`).toBe("2.0");
   });
 
   test("uid constants print with their full name", () => {
@@ -242,7 +242,9 @@ describe("types", () => {
     );
     expect(t.equals(u)).toBe(true);
     expect(t.equals(typeOfLib(INT))).toBe(false);
-    expect(`${typeOfLib(new lib.Mir_Type(new lib.Ty_view_view_Var(genUid("a", 3n))))}`).toBe("a/3");
+    expect(`${typeOfLib(new lib.Mir_Type(new lib.Ty_view_view_Var(genUid("a", 3n))))}`).toBe(
+      "'a/3",
+    );
   });
 });
 
@@ -254,7 +256,7 @@ describe("terms", () => {
       arrows([INT], INT),
     );
     const app = term(new lib.Mir_Term_view_Apply(f, [x]), INT);
-    expect(`${termOfLib(app)}`).toBe("(f/9 x/1)");
+    expect(`${termOfLib(app)}`).toBe("f/9 x/1");
     expect(`${termOfLib(term(new lib.Mir_Term_view_Apply(f, []), INT))}`).toBe("f/9");
 
     const ite = term(new lib.Mir_Term_view_If([bool(true), int(1n), int(-2n)]), INT);
@@ -263,7 +265,7 @@ describe("terms", () => {
     expect(`${termOfLib(construct("Some", [int(3n)], ty("option", INT)))}`).toBe("Some 3");
     expect(`${termOfLib(construct("B", [int(3n), str("s")], ty("t")))}`).toBe('B (3, "s")');
     expect(`${termOfLib(construct("A", [int(3n), str("s")], ty("t"), ["x", "y"]))}`).toBe(
-      'A {x = 3; y = "s"}',
+      'A { x = 3; y = "s" }',
     );
     expect(`${termOfLib(construct("C", [], ty("t")))}`).toBe("C");
 
@@ -280,22 +282,22 @@ describe("terms", () => {
       ),
       ty("r"),
     );
-    expect(`${termOfLib(rec)}`).toBe("{a = 1; b = true}");
+    expect(`${termOfLib(rec)}`).toBe("{ a = 1; b = true }");
     const upd = term(
       new lib.Mir_Term_view_Record([[sym("a", INT), int(2n)]], variable("r", 4n, ty("r"))),
       ty("r"),
     );
-    expect(`${termOfLib(upd)}`).toBe("{r/4 with a = 2}");
+    expect(`${termOfLib(upd)}`).toBe("{ r/4 with a = 2 }");
 
     const cs = term(new lib.Mir_Term_view_Case(x, [[sym("A", INT), int(1n)]], int(0n)), INT);
-    expect(`${termOfLib(cs)}`).toBe("match x/1 with | A -> 1 | _ -> 0");
+    expect(`${termOfLib(cs)}`).toBe("Case(x/1, [(A, 1)], 0)");
 
     const fld = term(new lib.Mir_Term_view_Field(sym("a", INT), variable("r", 4n, ty("r"))), INT);
     expect(`${termOfLib(fld)}`).toBe("r/4.a");
     const tf = term(new lib.Mir_Term_view_Tuple_field(1n, x), INT);
     expect(`${termOfLib(tf)}`).toBe("x/1.1");
     const ds = term(new lib.Mir_Term_view_Destruct(sym("Some", INT), 0n, x), INT);
-    expect(`${termOfLib(ds)}`).toBe("Destruct(Some, 0, x/1)");
+    expect(`${termOfLib(ds)}`).toBe("Option.get x/1");
     const isa = term(new lib.Mir_Term_view_Is_a(sym("Some", INT), x), BOOL);
     expect(`${termOfLib(isa)}`).toBe("Is_a(Some, x/1)");
     const seq = term(new lib.Mir_Term_view_Sequence([[int(1n), int(2n)], int(3n)]), INT);

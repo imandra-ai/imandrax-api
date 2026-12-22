@@ -103,13 +103,13 @@ def printed(t: lib.Mir_Term) -> str:
 
 def test_default_is_full() -> None:
     assert get_uid_style() == "full"
-    assert printed(CONSTRUCT) == f"A/{HASH_STR} {{x/{HASH_STR} = 1}}"
+    assert printed(CONSTRUCT) == f"A/{HASH_STR} {{ x/{HASH_STR} = 1 }}"
     assert printed(FIELD) == f"f/3.y/{HASH_STR}"
 
 
 def test_short_names_drop_every_suffix() -> None:
     with uid_style("short"):
-        assert printed(CONSTRUCT) == "A {x = 1}"
+        assert printed(CONSTRUCT) == "A { x = 1 }"
         assert printed(FIELD) == "f.y"
 
 

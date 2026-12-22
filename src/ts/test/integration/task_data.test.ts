@@ -127,7 +127,7 @@ describe.skipIf(noApiKey)("task data", () => {
     const term = await t.term();
     assert.instanceOf(term, Apply);
     expect(str(term.type)).toBe("int");
-    expect(str(term.function)).toBe("+");
+    expect(str(term.function)).toBe("(+)");
     expect(term.arguments.map(str)).toEqual(["1", "2"]);
 
     const res = await t.result();
@@ -154,10 +154,10 @@ describe.skipIf(noApiKey)("task data", () => {
     });
     const { variables: vars, body: goal } = po.goal;
     expect(vars.map(str)).toEqual(["xs"]);
-    expect(str(goal)).toBe("(= (f xs) (List.map $lambda xs))");
+    expect(str(goal)).toBe("f xs = List.map $lambda xs");
     assert.instanceOf(po.tactic, TermTactic);
     expect(po.tactic.variables.map(str)).toEqual(["_x_0"]);
-    expect(str(po.tactic.term)).toBe("(Tactic.default _x_0)");
+    expect(str(po.tactic.term)).toBe("Tactic.default _x_0");
 
     expect(varsIn(goal), "PO goal should have no free or unused variables").toEqual(idsOf(vars));
     expectSymbolsDeclaredIn(goal, await t.db());
@@ -185,7 +185,7 @@ describe.skipIf(noApiKey)("task data", () => {
     });
     const { variables: vars, body: goal } = po.goal;
     expect(vars.map(str)).toEqual(["xs", "y"]);
-    expect(str(goal)).toBe("(<> (f xs) (List.map ($lambda y) xs))");
+    expect(str(goal)).toBe("f xs <> List.map ($lambda y) xs");
     assert.instanceOf(po.tactic, DefaultTheoremTactic);
     expect(po.tactic).toMatchObject({ maxSteps: 100, upto: undefined });
 
@@ -220,10 +220,10 @@ describe.skipIf(noApiKey)("task data", () => {
     assert.instanceOf(req, TermDecompositionRequest);
     const term = req.term;
     assert.instanceOf(term, Apply);
-    expect(str(term.type)).toBe("Decomp.t string result");
-    expect(str(term.function)).toBe("Decomp.|>>");
+    expect(str(term.type)).toBe("(Decomp.t, string) result");
+    expect(str(term.function)).toBe("Decomp.(|>>)");
     expect(term.arguments.map(str)).toEqual([
-      "(Decomp.top None None None Some false None None ())",
+      "Decomp.top None None None (Some false) None None ()",
       "Decomp.prune",
       "f",
     ]);
@@ -238,7 +238,7 @@ describe.skipIf(noApiKey)("task data", () => {
     expect(d.arguments.map(str)).toEqual(["xs"]);
     // `List.map` is not unrolled: a single region, over `f`'s arguments
     expect(d.regions.map(str)).toEqual([
-      "constraints: [true] invariant: (List.map $lambda xs) status: feasible",
+      "constraints: [true] invariant: List.map $lambda xs status: feasible",
     ]);
 
     const fDef = db.findFunction(d.id);

@@ -205,6 +205,58 @@ print(asyncio.run(main()))
 #> True
 ```
 
+## Printing terms
+
+`str(term)` prints a term on one line, in a syntax close to IML. To break lines, give a
+[`TermPrinter`][imandrax_api.v2.mir_printer.TermPrinter] a width. To change how something prints,
+override the method for it:
+
+```python
+import os
+
+from imandrax_api.v2 import Client, url_prod
+from imandrax_api.v2.mir import Variable
+from imandrax_api.v2.mir_printer import Doc, TermPrinter, text
+from imandrax_api.v2.uid_print_style import uid_style
+
+api_key = os.environ.get("IMANDRAX_API_KEY") or os.environ.get("IMANDRA_UNI_KEY")
+
+
+class Renamed(TermPrinter):
+    """Prints the variable `qty` as `quantity`, and everything else as usual"""
+
+    def var(self, v: Variable) -> Doc:
+        if v.id.short_name == "qty":
+            return text("quantity")
+        return super().var(v)
+
+
+with Client(url=url_prod, api_key=api_key) as client:
+    client.eval_src("""
+type bill = { subtotal: int; tax: int }
+let bill price qty = { subtotal = price * qty; tax = price * qty / 10 }
+""")
+    res = client.decompose("bill")
+    assert res.decomposition is not None, f"decomposition failed: {res.errors}"
+    invariant = res.decomposition.regions[0].invariant
+
+    with uid_style("short"):
+        print(invariant)
+        #> { subtotal = price * qty; tax = price * qty / 10 }
+        print(TermPrinter(width=40).to_string(invariant))
+        """
+        {
+          subtotal = price * qty;
+          tax = price * qty / 10
+        }
+        """
+        print(Renamed().to_string(invariant))
+        #> { subtotal = price * quantity; tax = price * quantity / 10 }
+```
+
+[`pprint(term)`][imandrax_api.v2.mir_printer.pprint] is a shortcut that prints a term in 80 columns.
+See `TermPrinter` for its other options, and all the methods that can be overridden.
+
 ## Printing uids
 
 A uid identifies a symbol, type or variable. It is a name plus a suffix telling apart uids with
@@ -236,7 +288,7 @@ with Client(url=url_prod, api_key=api_key) as client:
     # Short names from now on, everywhere
     set_uid_style("short")
     print(region.constraints[0])
-    #> (>= x 0)
+    #> x >= 0
 
     set_uid_style("full")  # Back to the default
 ```

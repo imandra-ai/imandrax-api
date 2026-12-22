@@ -32,18 +32,22 @@ from ._utils import FrozenMap
 from .errors import UnexpectedResponseError
 from .uid_print_style import get_uid_style
 
-# Note: all __str__ in there are purely for debugging purposes. There is no MIR
-# text format; MIR is only exchanged in byte-serialized form and there is no
-# parser that would turn text into MIR data structures. The reason is that
-# during the transition from IML to MIR there are a number of processes that
-# ensure the resulting MIR has the right properties (e.g. content hashed
-# functions, lifted lambdas, correct types, inferred type variables, ...), and
-# those processes are not replicated on the client side.
+# Note: `__str__` is for display only. Its output looks like IML, but it cannot be
+# turned back into MIR: MIR has no text format, and is only exchanged as serialized
+# bytes. Going from IML to MIR takes steps that only the server does, such as type
+# inference, lambda lifting and content hashing.
 
 
 def _print_uid_name(uid: Uid) -> str:
     """The short or full name of `uid`, per `get_uid_style`"""
     return uid.short_name if get_uid_style() == "short" else uid.full_name
+
+
+def _printer():
+    # lazy import otherwise we got circular import error
+    from . import mir_printer
+
+    return mir_printer
 
 
 class Uid:
@@ -159,7 +163,7 @@ class FloatConst:
     _raw: lib.Const = field(repr=False, compare=False)
 
     def __str__(self) -> str:
-        return str(self.value)
+        return _printer().const_to_string(self)
 
 
 @dataclass(slots=True, frozen=True)
@@ -168,7 +172,7 @@ class StringConst:
     _raw: lib.Const = field(repr=False, compare=False)
 
     def __str__(self) -> str:
-        return f'"{self.value}"'
+        return _printer().const_to_string(self)
 
 
 @dataclass(slots=True, frozen=True)
@@ -177,7 +181,7 @@ class IntConst:
     _raw: lib.Const = field(repr=False, compare=False)
 
     def __str__(self) -> str:
-        return str(self.value)
+        return _printer().const_to_string(self)
 
 
 @dataclass(slots=True, frozen=True)
@@ -186,7 +190,7 @@ class RationalConst:
     _raw: lib.Const = field(repr=False, compare=False)
 
     def __str__(self) -> str:
-        return f"{self.value.numerator}/{self.value.denominator}"
+        return _printer().const_to_string(self)
 
 
 @dataclass(slots=True, frozen=True)
@@ -195,7 +199,7 @@ class RealApproxConst:
     _raw: lib.Const = field(repr=False, compare=False)
 
     def __str__(self) -> str:
-        return self.value
+        return _printer().const_to_string(self)
 
 
 @dataclass(slots=True, frozen=True)
@@ -204,7 +208,7 @@ class UidConst:
     _raw: lib.Const = field(repr=False, compare=False)
 
     def __str__(self) -> str:
-        return _print_uid_name(self.uid)
+        return _printer().const_to_string(self)
 
 
 @dataclass(slots=True, frozen=True)
@@ -213,7 +217,7 @@ class BoolConst:
     _raw: lib.Const = field(repr=False, compare=False)
 
     def __str__(self) -> str:
-        return "true" if self.value else "false"
+        return _printer().const_to_string(self)
 
 
 Const = (
@@ -371,7 +375,7 @@ class _Type:
     _raw: lib.Mir_Type = field(repr=False, compare=False)
 
     def __str__(self) -> str:
-        return "<type>"
+        return _printer().default_printer.to_string(cast(Type, self))
 
     def __repr__(self) -> str:
         return f"<{type(self).__name__} {self}>"
@@ -410,10 +414,6 @@ def _type_of_lib(x: lib.Mir_Type) -> Type:
 class TypeVariable(_Type):
     name: Uid
 
-    @override
-    def __str__(self) -> str:
-        return str(self.name)
-
 
 @dataclass(slots=True, frozen=True, repr=False)
 class ArrowType(_Type):
@@ -421,10 +421,6 @@ class ArrowType(_Type):
 
     domain: Type
     codomain: Type
-
-    @override
-    def __str__(self) -> str:
-        return f"{self.domain} -> {self.codomain}"
 
 
 @dataclass(slots=True, frozen=True, repr=False)
@@ -434,10 +430,6 @@ class TupleType(_Type):
     elements: tuple[Type, ...]
     """The component types"""
 
-    @override
-    def __str__(self) -> str:
-        return " * ".join(str(t) for t in self.elements)
-
 
 @dataclass(slots=True, frozen=True, repr=False)
 class ConstructedType(_Type):
@@ -445,13 +437,6 @@ class ConstructedType(_Type):
 
     constructor: Uid
     arguments: tuple[Type, ...]
-
-    @override
-    def __str__(self) -> str:
-        elems = " ".join([f"{t}" for t in self.arguments])
-        if len(elems) > 0:
-            elems += " "
-        return f"{elems}{self.constructor}"
 
 
 Type = TypeVariable | ArrowType | TupleType | ConstructedType
@@ -485,7 +470,13 @@ class ConstructorDefinition:
         if self.labels is not None:
             fs = "; ".join(f"{l} : {t}" for l, t in zip(self.labels, self.arguments))
             return f"{self.name} of {{{fs}}}"
-        return f"{self.name} of {' * '.join(str(t) for t in self.arguments)}"
+        p = _printer()
+        # As in a tuple type: parentheses around `a -> b` and `a * b`
+        args = " * ".join(
+            p.render(p.default_printer.type(t, p.Precedence.ELEMENT))
+            for t in self.arguments
+        )
+        return f"{self.name} of {args}"
 
 
 @dataclass(slots=True, frozen=True)
@@ -572,6 +563,18 @@ def type_kind_of_lib(x: lib.Ty_view_decl[lib.Uid, lib.Mir_Type, Never]) -> TypeK
             return OtherTypeKind(_raw=x)
 
 
+def _type_params_to_string(ps: tuple[Uid, ...]) -> str:
+    """`'a` or `('a, 'b)`, or nothing without parameters"""
+    names = [f"{p}" if p.short_name.startswith("'") else f"'{p}" for p in ps]
+    match names:
+        case []:
+            return ""
+        case [a]:
+            return a
+        case _:
+            return f"({', '.join(names)})"
+
+
 @dataclass(slots=True, frozen=True, repr=False)
 class TypeDefinition:
     name: Uid
@@ -598,8 +601,8 @@ class TypeDefinition:
         )
 
     def __str__(self) -> str:
-        params = "".join(f"{p} " for p in self.parameters)
-        head = f"type {params}{self.name}"
+        params = _type_params_to_string(self.parameters)
+        head = f"type {params} {self.name}" if params else f"type {self.name}"
         match self.kind:
             case AlgebraicTypeKind(constructors=cs):
                 return f"{head} = {' | '.join(str(c) for c in cs)}"
@@ -729,7 +732,7 @@ class _Term:
         return _to_python(cast(Term, self), db)
 
     def __str__(self) -> str:
-        return "<term>"
+        return _printer().default_printer.to_string(cast(Term, self))
 
     def __repr__(self) -> str:
         return f"<{type(self).__name__} {self}>"
@@ -836,10 +839,6 @@ def _term_of_lib(x: lib.Mir_Term) -> Term:
 class Constant(_Term):
     value: Const
 
-    @override
-    def __str__(self) -> str:
-        return str(self.value)
-
 
 @dataclass(slots=True, frozen=True, repr=False)
 class If(_Term):
@@ -856,10 +855,6 @@ class If(_Term):
     def subterms(self) -> list[Term]:
         return [self.condition, self.then_branch, self.else_branch]
 
-    @override
-    def __str__(self) -> str:
-        return f"if {self.condition} then {self.then_branch} else {self.else_branch}"
-
 
 @dataclass(slots=True, frozen=True, repr=False)
 class Apply(_Term):
@@ -875,19 +870,6 @@ class Apply(_Term):
     def subterms(self) -> list[Term]:
         return [self.function, *self.arguments]
 
-    @override
-    def __str__(self) -> str:
-        elems = " ".join(str(t) for t in [self.function, *self.arguments])
-        if len(self.arguments) == 0:
-            return elems
-        else:
-            return f"({elems})"
-
-    # Potential builder style repr
-    # def __repr__(self) -> str:
-    #     args = ", ".join(str(a) for a in self.arguments)
-    #     return f"Apply(function={self.function}, arguments=({args},))"
-
 
 @dataclass(slots=True, frozen=True, repr=False)
 class Var(_Term):
@@ -895,10 +877,6 @@ class Var(_Term):
 
     var: Variable
     """The variable, with its type"""
-
-    @override
-    def __str__(self) -> str:
-        return _print_uid_name(self.var.id)
 
 
 def var_term_of_var(x: lib.Mir_Var) -> Var:
@@ -913,10 +891,6 @@ class Symbol(_Term):
 
     symbol: AppliedSymbol
     """The symbol, instantiated at its type"""
-
-    @override
-    def __str__(self) -> str:
-        return _print_uid_name(self.symbol.id)
 
 
 @dataclass(slots=True, frozen=True, repr=False)
@@ -935,21 +909,6 @@ class Construct(_Term):
     def subterms(self) -> list[Term]:
         return list(self.arguments)
 
-    @override
-    def __str__(self) -> str:
-        name = _print_uid_name(self.constructor.id)
-        args = self.arguments
-        if not args:
-            return name
-        if (labels := self.labels) is not None:
-            fields = "; ".join(
-                f"{_print_uid_name(l)} = {a}" for l, a in zip(labels, args)
-            )
-            return f"{name} {{{fields}}}"
-        if len(args) == 1:
-            return f"{name} {args[0]!s}"
-        return f"{name} ({', '.join(str(a) for a in args)})"
-
 
 @dataclass(slots=True, frozen=True, repr=False)
 class Destruct(_Term):
@@ -967,10 +926,6 @@ class Destruct(_Term):
     def subterms(self) -> list[Term]:
         return [self.term]
 
-    @override
-    def __str__(self) -> str:
-        return f"Destruct({_print_uid_name(self.constructor.id)}, {self.index}, {self.term})"
-
 
 @dataclass(slots=True, frozen=True, repr=False)
 class IsA(_Term):
@@ -986,10 +941,6 @@ class IsA(_Term):
     def subterms(self) -> list[Term]:
         return [self.term]
 
-    @override
-    def __str__(self) -> str:
-        return f"Is_a({_print_uid_name(self.constructor.id)}, {self.term})"
-
 
 @dataclass(slots=True, frozen=True, repr=False)
 class Tuple(_Term):
@@ -1003,10 +954,6 @@ class Tuple(_Term):
     @override
     def subterms(self) -> list[Term]:
         return list(self.elements)
-
-    @override
-    def __str__(self) -> str:
-        return f"({', '.join(str(e) for e in self.elements)})"
 
 
 @dataclass(slots=True, frozen=True, repr=False)
@@ -1023,10 +970,6 @@ class Field(_Term):
     def subterms(self) -> list[Term]:
         return [self.term]
 
-    @override
-    def __str__(self) -> str:
-        return f"{self.term!s}.{_print_uid_name(self.field.id)}"
-
 
 @dataclass(slots=True, frozen=True, repr=False)
 class TupleField(_Term):
@@ -1041,10 +984,6 @@ class TupleField(_Term):
     @override
     def subterms(self) -> list[Term]:
         return [self.term]
-
-    @override
-    def __str__(self) -> str:
-        return f"{self.term!s}.{self.index}"
 
 
 @dataclass(slots=True, frozen=True, repr=False)
@@ -1061,13 +1000,6 @@ class Record(_Term):
     def subterms(self) -> list[Term]:
         ts = [] if (rest := self.rest) is None else [rest]
         return ts + [t for _, t in self.rows]
-
-    @override
-    def __str__(self) -> str:
-        fields = "; ".join(f"{_print_uid_name(f.id)} = {t}" for f, t in self.rows)
-        if (rest := self.rest) is not None:
-            return f"{{{rest!s} with {fields}}}"
-        return f"{{{fields}}}"
 
 
 @dataclass(slots=True, frozen=True, repr=False)
@@ -1089,13 +1021,6 @@ class Case(_Term):
             ts.append(default)
         return ts
 
-    @override
-    def __str__(self) -> str:
-        arms = [f"| {_print_uid_name(c.id)} -> {t}" for c, t in self.cases]
-        if (default := self.default) is not None:
-            arms.append(f"| _ -> {default}")
-        return f"match {self.scrutinee} with {' '.join(arms)}"
-
 
 @dataclass(slots=True, frozen=True, repr=False)
 class Sequence(_Term):
@@ -1110,10 +1035,6 @@ class Sequence(_Term):
     @override
     def subterms(self) -> list[Term]:
         return [*self.prefix, self.last]
-
-    @override
-    def __str__(self) -> str:
-        return "; ".join(str(t) for t in [*self.prefix, self.last])
 
 
 Term = (

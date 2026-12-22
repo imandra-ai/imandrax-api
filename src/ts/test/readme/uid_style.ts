@@ -18,6 +18,6 @@ console.log(withUidStyle("short", () => `${res.decomposition!.id}`)); // classif
 
 // Short names from now on, everywhere
 setUidStyle("short");
-console.log(`${region.constraints[0]}`); // (>= x 0)
+console.log(`${region.constraints[0]}`); // x >= 0
 
 setUidStyle("full"); // Back to the default

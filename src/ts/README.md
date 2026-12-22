@@ -145,6 +145,55 @@ const result = await res.poResults[0]!.task.result();
 console.log(result.proved); // true
 ```
 
+## Printing terms
+
+A term's `toString` prints it on one line, in a syntax close to IML. To break lines, give a `TermPrinter` a width. To change how something prints, override the method for it:
+
+<!-- example: print_terms -->
+
+```ts
+import { Client } from "@imandra/imandrax-api";
+import type { Variable } from "@imandra/imandrax-api/mir";
+import { type Doc, TermPrinter, text } from "@imandra/imandrax-api/mir_printer";
+import { withUidStyle } from "@imandra/imandrax-api/uid_print_style";
+
+const apiKey = process.env.IMANDRAX_API_KEY || process.env.IMANDRA_UNI_KEY;
+
+/** Prints the variable `qty` as `quantity`, and everything else as usual */
+class Renamed extends TermPrinter {
+  override var(v: Variable): Doc {
+    return v.id.shortName === "qty" ? text("quantity") : super.var(v);
+  }
+}
+
+await using client = await Client.connect({ apiKey });
+
+await client.evalSrc(`
+type bill = { subtotal: int; tax: int }
+let bill price qty = { subtotal = price * qty; tax = price * qty / 10 }
+`);
+const res = await client.decompose("bill");
+if (res.decomposition === undefined)
+  throw new Error(`decomposition failed: ${res.errors.join("\n")}`);
+const { invariant } = res.decomposition.regions[0]!;
+
+withUidStyle("short", () => {
+  console.log(`${invariant}`);
+  // { subtotal = price * qty; tax = price * qty / 10 }
+
+  console.log(new TermPrinter({ width: 40 }).format(invariant));
+  // {
+  //   subtotal = price * qty;
+  //   tax = price * qty / 10
+  // }
+
+  console.log(new Renamed().format(invariant));
+  // { subtotal = price * quantity; tax = price * quantity / 10 }
+});
+```
+
+See `TermPrinter` for its other options, and all the methods that can be overridden.
+
 ## Printing uids
 
 A uid identifies a symbol, type or variable. It is a name plus a suffix telling apart uids with the same name, such as the hash of the definition (`f/<hash>`). By default, uids print with their suffix. To print the short name (`f`), switch to the short style:
@@ -172,7 +221,7 @@ console.log(withUidStyle("short", () => `${res.decomposition!.id}`)); // classif
 
 // Short names from now on, everywhere
 setUidStyle("short");
-console.log(`${region.constraints[0]}`); // (>= x 0)
+console.log(`${region.constraints[0]}`); // x >= 0
 
 setUidStyle("full"); // Back to the default
 ```
