@@ -117,6 +117,10 @@ let operators : t list =
     case (app "+" [ x ]) "(+) x";
     case (app "f" [ sym "*"; sym "mod"; sym "implies" ]) "f ( * ) (mod) (==>)";
     case (app "Real.<" [ x; y ]) "Real.(<) x y";
+    case (app "\xc3\x89t\xc3\xa9.+." [ x; y ]) "\xc3\x89t\xc3\xa9.(+.) x y";
+    case (app "let*" [ x; y ]) "( let* ) x y";
+    case (app "M.and+" [ x; y ]) "M.(and+) x y";
+    case (app "+!" [ app "*!" [ x; y ]; z ]) "x *! y +! z";
     case (app "List.map" [ sym "f"; l ]) "List.map f l";
   ]
 

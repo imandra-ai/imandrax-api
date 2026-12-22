@@ -17,7 +17,8 @@ let gen_fun : Uid.t G.t =
   gen_uid
     (String.split_on_char ' '
        "f not List.map Real.< Int.+ + - +. * *. / mod ** @ ^ = <> < >= && || & \
-        or != $ |> lsl implies explies iff ~- ~-. :: $lambda")
+        or != $ |> lsl implies explies iff ~- ~-. :: $lambda let* M.and+ +! \
+        \xc3\x89t\xc3\xa9.+")
 
 let gen_var : Uid.t G.t = gen_uid [ "x"; "y'"; "_x_0"; "xs\xc3\xa9" ]
 let gen_label : string G.t = G.oneof_list [ "a"; "b"; "M.c" ]

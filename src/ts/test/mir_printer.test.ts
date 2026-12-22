@@ -17,7 +17,7 @@ import {
   typeOfLib,
   uidMap,
 } from "../lib/internal/mir.js";
-import { INFIX } from "../lib/internal/pp_operator_data.js";
+import { INFIX_OPERATORS } from "../lib/internal/pp_operator_data.js";
 import { type Doc, Precedence, TermPrinter, concat, text } from "../lib/mir_printer.js";
 import * as lib from "../lib/raw/types.js";
 import { withUidStyle } from "../lib/uid_print_style.js";
@@ -229,6 +229,11 @@ describe("operators", () => {
     [app("+", x), "(+) x"],
     [app("f", sym("*"), sym("mod"), sym("implies")), "f ( * ) (mod) (==>)"],
     [app("Real.<", x, y), "Real.(<) x y"],
+    [app("Été.+.", x, y), "Été.(+.) x y"],
+    [app("let*", x, y), "( let* ) x y"],
+    [app("M.and+", x, y), "M.(and+) x y"],
+    [app("letter", x, y), "letter x y"],
+    [app("+!", app("*!", x, y), x), "x *! y +! x"],
     [app("List.map", sym("f"), l), "List.map f l"],
   ])("%#", (t, expected) => {
     expect(print(t)).toBe(expected);
@@ -246,7 +251,7 @@ describe("operators", () => {
 
   // `a op1 b op2 c` with each nesting has its parentheses exactly when they are needed: only the
   // nesting that the levels and associativity give prints without them
-  const ops = INFIX.map((level, i) => ({
+  const ops = INFIX_OPERATORS.map((level, i) => ({
     ...level,
     i,
     op: level.names.find((n) => n !== "or" && n !== "&") ?? level.prefixes[0]!,

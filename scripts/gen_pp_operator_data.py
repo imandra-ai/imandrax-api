@@ -106,17 +106,17 @@ export interface Level {{
 }}
 
 /** The levels of infix operators, from the tightest to the loosest */
-export const INFIX: readonly Level[] = [
+export const INFIX_OPERATORS: readonly Level[] = [
 {levels}
 ];
 
 /** How the unary minuses print */
-export const UNARY: ReadonlyMap<string, string> = new Map([
+export const UNARY_OPERATORS: ReadonlyMap<string, string> = new Map([
 {pairs(ops["unary"])}
 ]);
 
 /** Functions that print as an operator */
-export const ALIASES: ReadonlyMap<string, string> = new Map([
+export const OPERATOR_ALIASES: ReadonlyMap<string, string> = new Map([
 {pairs(ops["aliases"])}
 ]);
 """

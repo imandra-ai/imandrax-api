@@ -9,7 +9,7 @@ export interface Level {
 }
 
 /** The levels of infix operators, from the tightest to the loosest */
-export const INFIX: readonly Level[] = [
+export const INFIX_OPERATORS: readonly Level[] = [
   { associativity: "right", names: ["lsl", "lsr", "asr"], prefixes: ["**"] },
   { associativity: "left", names: ["mod", "land", "lor", "lxor"], prefixes: ["*", "/", "%"] },
   { associativity: "left", names: [], prefixes: ["+", "-"] },
@@ -24,13 +24,13 @@ export const INFIX: readonly Level[] = [
 ];
 
 /** How the unary minuses print */
-export const UNARY: ReadonlyMap<string, string> = new Map([
+export const UNARY_OPERATORS: ReadonlyMap<string, string> = new Map([
   ["~-", "-"],
   ["~-.", "-."],
 ]);
 
 /** Functions that print as an operator */
-export const ALIASES: ReadonlyMap<string, string> = new Map([
+export const OPERATOR_ALIASES: ReadonlyMap<string, string> = new Map([
   ["implies", "==>"],
   ["explies", "<=="],
   ["iff", "<==>"],

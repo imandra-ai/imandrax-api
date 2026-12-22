@@ -19,7 +19,12 @@ import {
   type Variable,
   variableMap,
 } from "./mir.js";
-import { ALIASES, INFIX, UNARY } from "./pp_operator_data.js";
+import {
+  INFIX_OPERATORS,
+  type Level,
+  OPERATOR_ALIASES,
+  UNARY_OPERATORS,
+} from "./pp_operator_data.js";
 import {
   type Doc,
   concat,
@@ -34,25 +39,28 @@ import {
 } from "./pretty.js";
 
 /**
- * What a context requires of the term in it: to bind at least this tightly
+ * How tightly a term binds: it gets parentheses in a place that requires a higher level
  *
- * A term that binds more loosely gets parentheses. The levels of infix operators are between
- * `ELEMENT` and `UNARY`.
+ * For example, `*` requires at least its own level on its left. `+` has a lower one, so `x + y`
+ * gets parentheses there: `(x + y) * z`.
  */
 export const Precedence = {
-  /** No term gets parentheses, e.g. a whole term, or the last term of a sequence */
+  /** `a; b` and `fun x -> a`; required of a whole term, so nothing gets parentheses */
   ANY: 0,
-  /** Sequences and `fun` get parentheses, e.g. in the branch of an `if`, or in a list */
+  /** `if a then b else c`; required of e.g. its branches */
   BRANCH: 1,
-  /** `if` does too, e.g. in a tuple */
+  /** Not the level of any term; required of e.g. the elements of a tuple */
   ELEMENT: 2,
-  /** Infix operators do too */
-  UNARY: 2 + INFIX.length,
-  /** Unary minuses and negative numbers do too, e.g. as the operand of a unary minus */
-  APPLICATION: 3 + INFIX.length,
-  /** Applications do too, e.g. as the argument of a function, or before `.field` */
-  ATOM: 4 + INFIX.length,
+  // 10 to 29: infix operators, one level for each row of the operator table
+  /** `-a` and negative numbers */
+  UNARY_MINUS: 30,
+  /** `f a` and `C a` */
+  APPLICATION: 40,
+  /** Names, other literals, `r.a` and anything in brackets; required of e.g. arguments */
+  ATOM: 50,
 } as const;
+
+const LOOSEST_OPERATOR = 10;
 
 // Precedence of types
 const ARROW = Precedence.ANY;
@@ -64,33 +72,70 @@ Operators
 =========
 */
 
-const levelOfIndex = (i: number): number => Precedence.UNARY - 1 - i;
-
+/** The table goes from the tightest to the loosest operators, and levels the other way */
+const INFIX_LEVELS: ReadonlyMap<number, Level> = new Map(
+  [...INFIX_OPERATORS].reverse().map((l, i) => [LOOSEST_OPERATOR + i, l]),
+);
+if (Math.max(...INFIX_LEVELS.keys()) >= Precedence.UNARY_MINUS) {
+  throw new Error("The operator table has more levels than `Precedence` has room for");
+}
 const LEVEL_OF_NAME: ReadonlyMap<string, number> = new Map(
-  INFIX.flatMap((l, i) => l.names.map((name) => [name, levelOfIndex(i)] as const)),
+  [...INFIX_LEVELS].flatMap(([n, l]) => l.names.map((name) => [name, n] as const)),
 );
 /** Longest prefixes first */
-const LEVEL_OF_PREFIX = INFIX.flatMap((l, i) =>
-  l.prefixes.map((prefix) => ({ prefix, level: levelOfIndex(i) })),
-).sort((a, b) => b.prefix.length - a.prefix.length);
+const LEVEL_OF_PREFIX = [...INFIX_LEVELS]
+  .flatMap(([level, l]) => l.prefixes.map((prefix) => ({ prefix, level })))
+  .sort((a, b) => b.prefix.length - a.prefix.length);
 
-const OPERATOR = /^[!$%&*+\-./:<=>?@^|~#]+$/;
-const QUALIFIED = /^((?:[A-Z][\p{L}\p{N}_']*\.)*)(.+)$/su;
+/**
+ * Users can define operators, so there is no list of all of them: any name made of these
+ * characters is one
+ */
+const SYMBOLIC_OPERATOR = /^[!$%&*+\-./:<=>?@^|~#]+$/;
+/** E.g. `let*`, `and+` */
+const BINDING_OPERATOR = /^(let|and)[!$%&*+\-./:<=>?@^|~#]+$/;
 
 /** The level of an infix operator, `undefined` if `op` is not one */
 function infixLevel(op: string): number | undefined {
   const level = LEVEL_OF_NAME.get(op);
-  if (level !== undefined || !OPERATOR.test(op)) return level;
+  if (level !== undefined || !SYMBOLIC_OPERATOR.test(op)) return level;
+  // As in OCaml, the first characters decide: `+!` is on the level of `+`
   return LEVEL_OF_PREFIX.find((l) => op.startsWith(l.prefix))?.level;
+}
+
+/** Whether `name`, without a module path, is an operator rather than an identifier */
+function isOperator(name: string): boolean {
+  return (
+    LEVEL_OF_NAME.has(name) || // has the ones that are words, such as `mod`
+    SYMBOLIC_OPERATOR.test(name) ||
+    BINDING_OPERATOR.test(name)
+  );
+}
+
+/** `["Real.", "<"]` for `Real.<`, and `["", "<"]` for `<` */
+function splitModulePath(name: string): readonly [string, string] {
+  let start = 0;
+  // Only a dot after a capitalised name ends a module: `+.` is an operator
+  while (/^\p{Lu}/u.test(name.slice(start))) {
+    const dot = name.indexOf(".", start);
+    if (dot < 0) break;
+    start = dot + 1;
+  }
+  return [name.slice(0, start), name.slice(start)];
 }
 
 const LEVEL_OF_DIVISION = infixLevel("/.")!;
 const LEVEL_OF_EQUALITY = infixLevel("=")!;
 const LEVEL_OF_CONS = infixLevel("::")!;
 
-/** What an operator on `level` requires of its left and right operands */
+/**
+ * What an operator on `level` requires of its left and right operands
+ *
+ * The side it associates to can have the same level: `-` is left-associative, so `(a - b) - c`
+ * is `a - b - c`, and `a - (b - c)` keeps its parentheses.
+ */
 function operandsPrec(level: number): readonly [number, number] {
-  switch (INFIX[levelOfIndex(level)]!.associativity) {
+  switch (INFIX_LEVELS.get(level)!.associativity) {
     case "left":
       return [level, level + 1];
     case "right":
@@ -104,18 +149,17 @@ function operandsPrec(level: number): readonly [number, number] {
 function operatorText(id: Uid): string {
   // The whole name, so that `Real.<` is not infix: `x < y` would read as comparing ints
   const name = `${id}`;
-  return ALIASES.get(name) ?? name;
+  return OPERATOR_ALIASES.get(name) ?? name;
 }
 
 /** The name of an operator where it is not infix, e.g. `(+)` or `Real.(<)`, else `undefined` */
 function nameAsValue(id: Uid): string | undefined {
   const printed = `${id}`;
-  const alias = ALIASES.get(printed);
+  const alias = OPERATOR_ALIASES.get(printed);
   if (alias !== undefined) return `(${alias})`;
-  const [, path, name] = QUALIFIED.exec(id.shortName) ?? [];
-  if (path === undefined || name === undefined) return undefined;
-  if (!OPERATOR.test(name) && !LEVEL_OF_NAME.has(name)) return undefined;
-  const op = printed.slice(path.length);
+  const [path, name] = splitModulePath(id.shortName);
+  if (!isOperator(name)) return undefined;
+  const op = printed.slice(path.length); // unlike `name`, with the hash if it is printed
   // `(*` would start a comment, and `*)` end one
   return op.startsWith("*") || op.endsWith("*") ? `${path}( ${op} )` : `${path}(${op})`;
 }
@@ -125,6 +169,7 @@ Constants
 =========
 */
 
+/** Characters that have to be escaped in a string literal, and how */
 const ESCAPES: ReadonlyMap<string, string> = new Map([
   ['"', '\\"'],
   ["\\", "\\\\"],
@@ -133,6 +178,7 @@ const ESCAPES: ReadonlyMap<string, string> = new Map([
   ["\r", "\\r"],
 ]);
 
+/** `s` as it is written in IML, e.g. `"a\"b"` for `a"b` */
 function stringLiteral(s: string): string {
   const escaped = s.replace(/["\\\x00-\x1f\x7f]/g, (c) => {
     return ESCAPES.get(c) ?? `\\${String(c.charCodeAt(0)).padStart(3, "0")}`;
@@ -188,7 +234,7 @@ function constantLevel(c: Const): number {
       return Precedence.ATOM;
     default:
       if (c.kind === "rational" && c.value.den !== 1n) return LEVEL_OF_DIVISION;
-      return constToString(c).startsWith("-") ? Precedence.UNARY : Precedence.ATOM;
+      return constToString(c).startsWith("-") ? Precedence.UNARY_MINUS : Precedence.ATOM;
   }
 }
 
@@ -367,7 +413,7 @@ export class TermPrinter {
   /** A symbol as an infix operator or a unary minus; this only changes its text */
   operator(s: AppliedSymbol): Doc {
     const op = operatorText(s.id);
-    return text(UNARY.get(op) ?? op);
+    return text(UNARY_OPERATORS.get(op) ?? op);
   }
 
   /** A constructor, except in lists */
@@ -457,7 +503,7 @@ export class TermPrinter {
    * A term that prints as another one passes `prec` on to it.
    */
   private leveled(t: Term, prec: number): Leveled {
-    const { ANY, BRANCH, ELEMENT, UNARY: UNARY_LEVEL, APPLICATION, ATOM } = Precedence;
+    const { ANY, BRANCH, ELEMENT, UNARY_MINUS, APPLICATION, ATOM } = Precedence;
     switch (t.kind) {
       case "constant":
         return [this.constant(t.value), constantLevel(t.value)];
@@ -496,8 +542,8 @@ export class TermPrinter {
         const op = operatorText(s.id);
         const level = args.length === 2 ? infixLevel(op) : undefined;
         if (level !== undefined) return [this.infix(t, s, level), level];
-        if (args.length === 1 && UNARY.has(op)) {
-          return [concat(this.operator(s), this.term(args[0]!, UNARY_LEVEL + 1)), UNARY_LEVEL];
+        if (args.length === 1 && UNARY_OPERATORS.has(op)) {
+          return [concat(this.operator(s), this.term(args[0]!, APPLICATION)), UNARY_MINUS];
         }
         return [this.application(this.function(s), args), APPLICATION];
       }
