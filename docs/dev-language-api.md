@@ -530,7 +530,7 @@ and a _layout engine_ that breaks lines.
   large the term.
 - **Width**: without a width, the output MUST be on one line. A width MUST only change whitespace.
   Where the lines break is up to the client, but the layout engine SHOULD follow the algorithm of
-  Lindig's _Strictly Pretty_, a version of Wadler's _A prettier printer_ for strict languages. 
+  Lindig's _Strictly Pretty_, a version of Wadler's _A prettier printer_ for strict languages.
 - **Lambdas**: anonymous functions are lifted to top-level functions, which take the variables they
   capture as their first arguments. When given a way to find definitions (such as the DB, chapter
   5), a lifted function applied to fewer arguments than it has parameters prints as
@@ -542,7 +542,10 @@ and a _layout engine_ that breaks lines.
     not count. It gets a label when it has at least 8 subterms, counting itself, and counting a
     subterm again each time it occurs.
   - It prints as `(... as #1)` at its first occurrence, and as `#1` at the others. Labels are
-    numbered from 1, in the order they are printed.
+    numbered from 1, in the order the subterms start: one inside another has the higher number.
+  - Repeats inside an anonymous function printed by the lambdas option do not count, and nothing
+    gets a label where its captured variables are replaced: the same subterm can print differently
+    at each use of the function.
   - A client MUST provide a way to print several terms together, such as the constraints of a
     region, with labels shared between them.
 

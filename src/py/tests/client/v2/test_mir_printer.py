@@ -507,6 +507,20 @@ def test_sharing() -> None:
     assert p.to_string(mk(twice, s=small)) == "g x y * g x y"
 
 
+def test_label_is_defined_before_it_is_used() -> None:
+    s = build(["app", "f", *"xxxxxxxx"], {})
+    for x, expected in [
+        (["update", ["ref", "s"], {"a": ["ref", "s"]}], "{ (S as #1) with a = #1 }"),
+        (
+            ["case", ["ref", "s"], [["A", ["ref", "s"]]], None],
+            "Case((S as #1), [(A, #1)])",
+        ),
+        (["app", ["field", "g", ["ref", "s"]], ["ref", "s"]], "(S as #1).g #1"),
+    ]:
+        printed = TermPrinter(sharing=True).to_string(mk(x, s=s))
+        assert printed == expected.replace("S", "f x x x x x x x x")
+
+
 def test_sharing_across_terms() -> None:
     s = build(["app", "f", *(["x"] * 8)], {})
     t = term_of_lib(s)
@@ -530,14 +544,16 @@ def test_shared_transparent_term_is_defined() -> None:
 # ===================
 
 
-def lambda_(name: str, params: list[str], body: Any) -> FunctionDefinition:
+def lambda_(
+    name: str, params: list[str], body: Any, **refs: RawTerm
+) -> FunctionDefinition:
     """`name`, lifted from an anonymous function, with only the fields the printer reads"""
     f = object.__new__(FunctionDefinition)
     raw_kind = lib.Common_Fun_def_fun_kind_Fun_defined(is_macro=False, from_lambda=True)
     for field, value in {
         "name": Uid(uid(name)),
         "arguments": tuple(Variable.of_lib(raw_var(p)) for p in params),
-        "body": mk(body),
+        "body": mk(body, **refs),
         "kind": DefinedFunctionKind(is_macro=False, from_lambda=True, _raw=raw_kind),
     }.items():
         object.__setattr__(f, field, value)
@@ -587,6 +603,19 @@ def test_lambdas() -> None:
     ]:
         assert str(mk(x)) == by_name
         assert p.to_string(mk(x)) == inline
+
+
+def test_no_labels_where_captured_variables_are_replaced() -> None:
+    # `fun x -> (s, s)`, where `s` has the captured variable `k`
+    s = build(["app", "f", *"kkkkkkkk"], {})
+    f = lambda_("$l", ["k", "x"], ["tuple", ["ref", "s"], ["ref", "s"]], s=s)
+    p = TermPrinter(sharing=True, inline_lambdas_with={f.name: f}.get)
+    k = "f k k k k k k k k"
+    a = "f a a a a a a a a"
+    assert p.to_strings([f.body, mk(["app", "$l", "a"])]) == [
+        f"(({k} as #1), #1)",
+        f"fun x -> ({a}, {a})",
+    ]
 
 
 # Overrides

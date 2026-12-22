@@ -278,7 +278,7 @@ class TermPrinter:
             `List.map (fun x -> x + 1) xs` instead of `List.map $lambda xs`
         sharing: Whether to print a large subterm that occurs several times only once, as
             `(... as #1)`, and as `#1` after that. A term can be exponentially larger
-            without it.
+            without it. Repeats inside inlined anonymous functions are not looked for.
 
     Not thread-safe with `sharing` or `inline_lambdas_with`, as it keeps state while
     printing: use one printer per thread.
@@ -419,7 +419,9 @@ class TermPrinter:
                 in place of `t`
         """
         label: int | None = None
-        if id(t) in self._shared:
+        # The parts of `t` have to be printed in the order they read in, so that a label is
+        # defined before it is used
+        if self._is_shared(t):
             if (n := self._labels.get(id(t))) is not None:
                 return text(f"#{n}")
             label = len(self._labels) + 1
@@ -473,8 +475,9 @@ class TermPrinter:
                     doc = group(concat(self.function(s), nest(2, concat(*xs))))
                     level = Precedence.APPLICATION
             case Apply(function=f, arguments=args):
+                head = self.term(f, Precedence.ATOM)
                 xs = [concat(line, self.term(a, Precedence.ATOM)) for a in args]
-                doc = group(concat(self.term(f, Precedence.ATOM), nest(2, concat(*xs))))
+                doc = group(concat(head, nest(2, concat(*xs))))
                 level = Precedence.APPLICATION
             case Construct(constructor=c, arguments=args) if not args:
                 doc = self.constructor(c)
@@ -526,18 +529,20 @@ class TermPrinter:
             case TupleField(index=i, term=u):
                 doc = concat(self.term(u, Precedence.ATOM), text(f".{i}"))
             case Record(rows=rs, rest=rest):
+                head = None if rest is None else self.term(rest, Precedence.ATOM)
                 rows = [self._row(f.id, u) for f, u in rs]
-                if rest is not None:
-                    head = concat(self.term(rest, Precedence.ATOM), text(" with"), line)
+                if head is not None:
+                    head = concat(head, text(" with"), line)
                     rows = [concat(head, separated(rows, concat(text(";"), line)))]
                 doc = enclosed("{", rows, "}", ";", space=" ") if rows else text("{}")
             case Case(scrutinee=u, cases=cases, default=default):
                 # Not printed as a `match`, as the cases bind no variables
+                head = self.term(u, Precedence.ELEMENT)
                 arms: list[Doc] = []
                 for c, rhs in cases:
                     arm = [self.constructor(c), self.term(rhs, Precedence.ELEMENT)]
                     arms.append(enclosed("(", arm, ")", ","))
-                xs = [self.term(u, Precedence.ELEMENT), enclosed("[", arms, "]", ";")]
+                xs = [head, enclosed("[", arms, "]", ";")]
                 if default is not None:
                     xs.append(self.term(default, Precedence.ELEMENT))
                 doc, level = enclosed("Case(", xs, ")", ","), Precedence.APPLICATION
@@ -555,6 +560,11 @@ class TermPrinter:
         if label is not None:
             return parens(concat(doc, text(f" as #{label}")))
         return parens(doc) if level < prec else doc
+
+    def _is_shared(self, t: Term) -> bool:
+        """Whether to label `t`"""
+        # Not where captured variables stand for something: `t` can print differently elsewhere
+        return not self._bindings and id(t) in self._shared
 
     def _row(self, name: Uid, value: Term) -> Doc:
         """`name = value`, in a record"""
@@ -575,7 +585,7 @@ class TermPrinter:
             while stack:
                 match u := stack.pop():
                     case Apply(function=Symbol(symbol=s1), arguments=(a, b)) if (
-                        s1.id == s.id and id(u) not in self._shared
+                        s1.id == s.id and not self._is_shared(u)
                     ):
                         stack += [b, a]
                     case _:
@@ -591,7 +601,7 @@ class TermPrinter:
             isinstance(rest, Construct)
             and _is(rest.constructor, "::")
             and len(rest.arguments) == 2
-            and id(rest) not in self._shared
+            and not self._is_shared(rest)
         ):
             items.append(rest.arguments[0])
             rest = rest.arguments[1]
