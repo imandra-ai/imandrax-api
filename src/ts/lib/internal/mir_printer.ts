@@ -145,6 +145,13 @@ function operandsPrec(level: number): readonly [number, number] {
   }
 }
 
+/** `a op b op c`, on one line or with a line for each operand */
+function infixChain(operands: readonly Doc[], op: Doc, opWidth: number): Doc {
+  // Lines inside an operand start where the operand does, after `op` and a space
+  const xs = operands.map((x, i) => (i === 0 ? x : nest(opWidth + 1, x)));
+  return group(separated(xs, concat(line, op, text(" "))));
+}
+
 /** What `id` is as an operator: its printed name, or the operator it is an alias of */
 function operatorText(id: Uid): string {
   // The whole name, so that `Real.<` is not infix: `x < y` would read as comparing ints
@@ -542,8 +549,10 @@ export class TermPrinter {
         const op = operatorText(s.id);
         const level = args.length === 2 ? infixLevel(op) : undefined;
         if (level !== undefined) return [this.infix(t, s, level), level];
-        if (args.length === 1 && UNARY_OPERATORS.has(op)) {
-          return [concat(this.operator(s), this.term(args[0]!, APPLICATION)), UNARY_MINUS];
+        const minus = UNARY_OPERATORS.get(op);
+        if (args.length === 1 && minus !== undefined) {
+          const operand = nest(minus.length, this.term(args[0]!, APPLICATION));
+          return [concat(this.operator(s), operand), UNARY_MINUS];
         }
         return [this.application(this.function(s), args), APPLICATION];
       }
@@ -660,7 +669,7 @@ export class TermPrinter {
         }
       }
     }
-    return group(separated(xs, concat(line, this.operator(s), text(" "))));
+    return infixChain(xs, this.operator(s), op.length);
   }
 
   /** `[a; b]`, or `a :: b :: rest` if the list does not end in `[]` */
@@ -679,7 +688,7 @@ export class TermPrinter {
     const [left, right] = operandsPrec(LEVEL_OF_CONS);
     const xs = items.map((x) => this.term(x, left));
     xs.push(this.term(rest, right));
-    return [group(separated(xs, concat(line, text(":: ")))), LEVEL_OF_CONS];
+    return [infixChain(xs, text("::"), 2), LEVEL_OF_CONS];
   }
 
   /*

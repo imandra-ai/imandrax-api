@@ -323,6 +323,19 @@ describe("options", () => {
     }
   });
 
+  test("lines inside an operand are indented by the operator before it", () => {
+    const print = (width: number, t: RawTerm) => new TermPrinter({ width }).format(termOfLib(t));
+    const t = ite(b, v("xxxx"), v("yyyy"));
+    expect(print(16, app("&&", a, ite(b, app("f", x), app("g", x))))).toBe(
+      "a\n&& (if b\n    then f x\n    else g x)",
+    );
+    expect(print(12, app("+", t, z))).toBe("(if b\n then xxxx\n else yyyy)\n+ z");
+    expect(print(12, app("~-.", t))).toBe("-.(if b\n   then xxxx\n   else yyyy)");
+    expect(print(16, con("::", a, con("::", t, l)))).toBe(
+      "a\n:: (if b\n    then xxxx\n    else yyyy)\n:: l",
+    );
+  });
+
   test("type arguments", () => {
     const f = termOfLib(
       term(new lib.Mir_Term_view_Sym(appliedSym("f", [ty("int"), ty("list", ty("bool"))]))),
