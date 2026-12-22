@@ -749,6 +749,7 @@ bind intermediate results with `let` and `get`.
 ### Checklist
 
 - [ ] Printers exist for the main wrappers; terms and types print as 6.1 specifies.
+- [ ] The printer passes the MIR printer conformance test.
 - [ ] The printer has the options of 6.1, with their defaults; every function can be overridden,
       applies at any depth, and can call the default.
 - [ ] The uid name switch defaults to full names, has a scoped form that restores it on error, and

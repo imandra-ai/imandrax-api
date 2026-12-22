@@ -14,6 +14,9 @@ test:
 test-twine-conformance:
 	@$(MAKE) -k --no-print-directory -C tests/twine-conformance test
 
+test-mir-printer-conformance:
+	@$(MAKE) -k --no-print-directory -C tests/mir-printer-conformance test
+
 test-autopromote:
 	$(DUNE) runtest $(DUNE_OPTS) --auto-promote
 

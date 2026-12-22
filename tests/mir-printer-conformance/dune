@@ -1,0 +1,13 @@
+; Conformance test of the MIR printers of the clients
+; Not part of runtest: it needs an adapter
+
+(executable
+ (name mir_printer_conformance)
+ (libraries
+  imandrakit.twine
+  imandrax-api
+  imandrax-api.common
+  imandrax-api.mir
+  qcheck-core
+  unix
+  zarith))
