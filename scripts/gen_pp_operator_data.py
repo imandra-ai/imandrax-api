@@ -2,8 +2,6 @@
 # pyright: basic
 """Generate each client's table of IML operators from the one below
 
-Run it after editing the table: `python3 scripts/gen_pp_operator_data.py`.
-
 The infix operators are listed by level, from the tightest to the loosest. An operator is on the
 level that lists its exact name, else on the one with the longest prefix that it starts with.
 """
