@@ -891,7 +891,7 @@ OCaml defines the types and is the server's own language, so it has no column.
 | Lazy task fetching, `set_client` (4.5)    | ✓      | ✓          | n/a  |
 | Errors (4.6)                              | ◐      | ✓          | n/a  |
 | MIR DB lookups and search (5)             | ✓      | ✓          | n/a  |
-| Printers (6.1)                            | ✓      | ◐          | n/a  |
+| Printers (6.1)                            | ✓      | ✓          | n/a  |
 | Uid name switch (6.1)                     | ✓      | ✓          | n/a  |
 | `to_python` / `toJs` (6.2)                | ✓      | ✓          | n/a  |
 | Decomposition combinators (6.3)           | ✓      | B          | n/a  |
@@ -901,8 +901,6 @@ OCaml defines the types and is the server's own language, so it has no column.
 
 Partial support (◐):
 
-- Printers, TypeScript: terms and types do not print as 6.1 specifies yet, and there are no options
-  or overrides.
 - Twirp RPC layer, TypeScript: the `Content-Type` of a 200 reply is not checked.
 - Connecting, Python: an API version mismatch is not detected. TypeScript: it is detected only from
   an `invalid_argument` reply to `create_session`, but the server answers an unknown version with

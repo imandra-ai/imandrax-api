@@ -42,7 +42,7 @@ function term(view: lib.Mir_Term_view<RawTerm, RawType>, t: RawType): RawTerm {
 
 const ONE = term(new lib.Mir_Term_view_Const(new lib.Const_Const_z(1n)), INT);
 
-// `A {x = 1}`, of type `t`
+// `A { x = 1 }`, of type `t`
 const CONSTRUCT = term(
   new lib.Mir_Term_view_Construct(sym(cnameUid("A"), T), [ONE], [cnameUid("x")]),
   T,
@@ -68,13 +68,13 @@ describe("uid print style", () => {
 
   test("default is full", () => {
     expect(getUidStyle()).toBe("full");
-    expect(printed(CONSTRUCT)).toBe(`A/${HASH_STR} {x/${HASH_STR} = 1}`);
+    expect(printed(CONSTRUCT)).toBe(`A/${HASH_STR} { x/${HASH_STR} = 1 }`);
     expect(printed(FIELD)).toBe(`f/3.y/${HASH_STR}`);
   });
 
   test("short names drop every suffix", () => {
     withUidStyle("short", () => {
-      expect(printed(CONSTRUCT)).toBe("A {x = 1}");
+      expect(printed(CONSTRUCT)).toBe("A { x = 1 }");
       expect(printed(FIELD)).toBe("f.y");
     });
   });

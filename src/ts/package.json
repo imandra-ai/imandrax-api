@@ -29,6 +29,10 @@
       "types": "./dist/mir.d.ts",
       "default": "./dist/mir.js"
     },
+    "./mir_printer": {
+      "types": "./dist/mir_printer.d.ts",
+      "default": "./dist/mir_printer.js"
+    },
     "./proof": {
       "types": "./dist/proof.d.ts",
       "default": "./dist/proof.js"

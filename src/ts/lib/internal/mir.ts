@@ -19,13 +19,10 @@
 // `../mir.ts` re-exports them type-only, so users narrow them by `kind`; only the plain JS values
 // (`Uid`, `Rational`, `Constructed`, ...) are value exports, for `instanceof`.
 //
-// Note: all `toString` in there are purely for debugging purposes. There is no MIR
-// text format; MIR is only exchanged in byte-serialized form and there is no
-// parser that would turn text into MIR data structures. The reason is that
-// during the transition from IML to MIR there are a number of processes that
-// ensure the resulting MIR has the right properties (e.g. content hashed
-// functions, lifted lambdas, correct types, inferred type variables, ...), and
-// those processes are not replicated on the client side.
+// Note: `toString` is for display only. Its output looks like IML, but it cannot be turned back
+// into MIR: MIR has no text format, and is only exchanged as serialized bytes. Going from IML to
+// MIR takes steps that only the server does, such as type inference, lambda lifting and content
+// hashing.
 //
 //
 // Note [Value equality]
@@ -64,6 +61,8 @@
 import { UnexpectedResponseError } from "../errors.js";
 import { getUidStyle } from "../uid_print_style.js";
 import * as lib from "../raw/types.js";
+import { Precedence, constToString, defaultPrinter } from "./mir_printer.js";
+import { render } from "./pretty.js";
 import * as twine from "../raw/twine.js";
 
 function unexpected(what: string, x: unknown): never {
@@ -399,12 +398,6 @@ export class Rational {
   }
 }
 
-/** A float as JS prints it, with `.0` added to integral values, e.g. `1.0`, `1e+21`, `Infinity` */
-function floatStr(x: number): string {
-  const s = String(x);
-  return Number.isInteger(x) && !s.includes("e") ? `${s}.0` : s;
-}
-
 /*
 Uids and names
 ==============
@@ -538,7 +531,7 @@ export class FloatConst {
   ) {}
 
   toString(): string {
-    return floatStr(this.value);
+    return constToString(this);
   }
 }
 
@@ -550,7 +543,7 @@ export class StringConst {
   ) {}
 
   toString(): string {
-    return `"${this.value}"`;
+    return constToString(this);
   }
 }
 
@@ -562,7 +555,7 @@ export class IntConst {
   ) {}
 
   toString(): string {
-    return `${this.value}`;
+    return constToString(this);
   }
 }
 
@@ -574,7 +567,7 @@ export class RationalConst {
   ) {}
 
   toString(): string {
-    return `${this.value.num}/${this.value.den}`;
+    return constToString(this);
   }
 }
 
@@ -586,7 +579,7 @@ export class RealApproxConst {
   ) {}
 
   toString(): string {
-    return this.value;
+    return constToString(this);
   }
 }
 
@@ -598,7 +591,7 @@ export class UidConst {
   ) {}
 
   toString(): string {
-    return printedUidName(this.uid);
+    return constToString(this);
   }
 }
 
@@ -610,7 +603,7 @@ export class BoolConst {
   ) {}
 
   toString(): string {
-    return this.value ? "true" : "false";
+    return constToString(this);
   }
 }
 
@@ -781,7 +774,7 @@ export abstract class TypeBase {
   }
 
   toString(): string {
-    return "<type>";
+    return defaultPrinter.format(this as unknown as Type);
   }
 }
 
@@ -820,10 +813,6 @@ export class TypeVariable extends TypeBase {
   ) {
     super(raw);
   }
-
-  override toString(): string {
-    return `${this.name}`;
-  }
 }
 
 /** A function type `a -> b` */
@@ -836,10 +825,6 @@ export class ArrowType extends TypeBase {
   ) {
     super(raw);
   }
-
-  override toString(): string {
-    return `${this.domain} -> ${this.codomain}`;
-  }
 }
 
 /** A tuple type `a * b * ...` */
@@ -851,10 +836,6 @@ export class TupleType extends TypeBase {
     raw: lib.Mir_Type,
   ) {
     super(raw);
-  }
-
-  override toString(): string {
-    return this.elements.map((t) => `${t}`).join(" * ");
   }
 }
 
@@ -873,14 +854,6 @@ export class ConstructedType extends TypeBase {
     super(raw);
     this.constructor_ = constructor_;
     this.arguments = args;
-  }
-
-  override toString(): string {
-    let elems = this.arguments.map((t) => `${t}`).join(" ");
-    if (elems.length > 0) {
-      elems += " ";
-    }
-    return `${elems}${this.constructor_}`;
   }
 }
 
@@ -931,7 +904,9 @@ export class ConstructorDefinition {
       }
       return `${this.name} of {${fs.join("; ")}}`;
     }
-    return `${this.name} of ${this.arguments.map((t) => `${t}`).join(" * ")}`;
+    // As in a tuple type: parentheses around `a -> b` and `a * b`
+    const args = this.arguments.map((t) => render(defaultPrinter.type(t, Precedence.ELEMENT)));
+    return `${this.name} of ${args.join(" * ")}`;
   }
 }
 
@@ -1015,6 +990,12 @@ export function typeKindOfLib(x: RawTypeDecl): TypeKind {
   return unexpected("type declaration", x);
 }
 
+/** `'a` or `('a, 'b)`, or nothing without parameters */
+function typeParamsToString(ps: readonly Uid[]): string {
+  const names = ps.map((p) => (p.shortName.startsWith("'") ? `${p}` : `'${p}`));
+  return names.length > 1 ? `(${names.join(", ")})` : (names[0] ?? "");
+}
+
 export class TypeDefinition {
   constructor(
     /** The type's name */
@@ -1042,8 +1023,8 @@ export class TypeDefinition {
   }
 
   toString(): string {
-    const params = this.parameters.map((p) => `${p} `).join("");
-    const head = `type ${params}${this.name}`;
+    const params = typeParamsToString(this.parameters);
+    const head = params ? `type ${params} ${this.name}` : `type ${this.name}`;
     const kind = this.kind;
     if (kind instanceof AlgebraicTypeKind) {
       return `${head} = ${kind.constructors.map((c) => `${c}`).join(" | ")}`;
@@ -1206,7 +1187,7 @@ export abstract class TermBase {
   }
 
   toString(): string {
-    return "<term>";
+    return defaultPrinter.format(this as unknown as Term);
   }
 }
 
@@ -1290,10 +1271,6 @@ export class Constant extends TermBase {
   ) {
     super(type, raw);
   }
-
-  override toString(): string {
-    return `${this.value}`;
-  }
 }
 
 /** A conditional `if c then a else b` */
@@ -1313,10 +1290,6 @@ export class If extends TermBase {
 
   override get subterms(): Term[] {
     return [this.condition, this.thenBranch, this.elseBranch];
-  }
-
-  override toString(): string {
-    return `if ${this.condition} then ${this.thenBranch} else ${this.elseBranch}`;
   }
 }
 
@@ -1338,11 +1311,6 @@ export class Apply extends TermBase {
   override get subterms(): Term[] {
     return [this.function, ...this.arguments];
   }
-
-  override toString(): string {
-    const elems = [this.function, ...this.arguments].map((t) => `${t}`).join(" ");
-    return this.arguments.length === 0 ? elems : `(${elems})`;
-  }
 }
 
 /** A local variable, e.g. a function argument */
@@ -1354,10 +1322,6 @@ export class Var extends TermBase {
   constructor(v: Variable, type: Type, raw: lib.Mir_Term) {
     super(type, raw);
     this.var = v;
-  }
-
-  override toString(): string {
-    return printedUidName(this.var.id);
   }
 }
 
@@ -1377,10 +1341,6 @@ export class SymbolTerm extends TermBase {
     raw: lib.Mir_Term,
   ) {
     super(type, raw);
-  }
-
-  override toString(): string {
-    return printedUidName(this.symbol.id);
   }
 }
 
@@ -1414,27 +1374,6 @@ export class Construct extends TermBase {
   override get subterms(): Term[] {
     return [...this.arguments];
   }
-
-  override toString(): string {
-    const name = printedUidName(this.constructor_.id);
-    const args = this.arguments;
-    if (args.length === 0) {
-      return name;
-    }
-    const labels = this.labels;
-    if (labels !== undefined) {
-      const n = Math.min(labels.length, args.length);
-      const fields: string[] = [];
-      for (let i = 0; i < n; i++) {
-        fields.push(`${printedUidName(labels[i]!)} = ${args[i]}`);
-      }
-      return `${name} {${fields.join("; ")}}`;
-    }
-    if (args.length === 1) {
-      return `${name} ${args[0]}`;
-    }
-    return `${name} (${args.map((a) => `${a}`).join(", ")})`;
-  }
 }
 
 /** A destructor term. (The `index`-th argument of a term built with `constructor_`.) */
@@ -1456,10 +1395,6 @@ export class Destruct extends TermBase {
   override get subterms(): Term[] {
     return [this.term];
   }
-
-  override toString(): string {
-    return `Destruct(${printedUidName(this.constructor_.id)}, ${this.index}, ${this.term})`;
-  }
 }
 
 /** A test whether a term was built with `constructor_` */
@@ -1478,10 +1413,6 @@ export class IsA extends TermBase {
 
   override get subterms(): Term[] {
     return [this.term];
-  }
-
-  override toString(): string {
-    return `Is_a(${printedUidName(this.constructor_.id)}, ${this.term})`;
   }
 }
 
@@ -1504,10 +1435,6 @@ export class Tuple extends TermBase {
   override get subterms(): Term[] {
     return [...this.elements];
   }
-
-  override toString(): string {
-    return `(${this.elements.map((e) => `${e}`).join(", ")})`;
-  }
 }
 
 /** An access to a field of a record */
@@ -1527,10 +1454,6 @@ export class Field extends TermBase {
   override get subterms(): Term[] {
     return [this.term];
   }
-
-  override toString(): string {
-    return `${this.term}.${printedUidName(this.field.id)}`;
-  }
 }
 
 /** An access to a component of a tuple, by its position */
@@ -1549,10 +1472,6 @@ export class TupleField extends TermBase {
 
   override get subterms(): Term[] {
     return [this.term];
-  }
-
-  override toString(): string {
-    return `${this.term}.${this.index}`;
   }
 }
 
@@ -1579,14 +1498,6 @@ export class RecordTerm extends TermBase {
   override get subterms(): Term[] {
     const ts: Term[] = this.rest === undefined ? [] : [this.rest];
     return [...ts, ...this.rows.map((r) => r.value)];
-  }
-
-  override toString(): string {
-    const fields = this.rows.map((r) => `${printedUidName(r.field.id)} = ${r.value}`).join("; ");
-    if (this.rest !== undefined) {
-      return `{${this.rest} with ${fields}}`;
-    }
-    return `{${fields}}`;
   }
 }
 
@@ -1626,14 +1537,6 @@ export class Case extends TermBase {
     }
     return ts;
   }
-
-  override toString(): string {
-    const arms = this.cases.map((c) => `| ${printedUidName(c.constructor_.id)} -> ${c.rhs}`);
-    if (this.default !== undefined) {
-      arms.push(`| _ -> ${this.default}`);
-    }
-    return `match ${this.scrutinee} with ${arms.join(" ")}`;
-  }
 }
 
 /** A sequence `t1; ...; tn; last` */
@@ -1652,10 +1555,6 @@ export class Sequence extends TermBase {
 
   override get subterms(): Term[] {
     return [...this.prefix, this.last];
-  }
-
-  override toString(): string {
-    return [...this.prefix, this.last].map((t) => `${t}`).join("; ");
   }
 }
 

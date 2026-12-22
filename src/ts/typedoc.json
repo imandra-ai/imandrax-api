@@ -5,6 +5,7 @@
     "lib/index.ts",
     "lib/tasks.ts",
     "lib/mir.ts",
+    "lib/mir_printer.ts",
     "lib/proof.ts",
     "lib/report.ts",
     "lib/decomp.ts",

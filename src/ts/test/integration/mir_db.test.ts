@@ -268,7 +268,7 @@ describe.skipIf(noApiKey)("MIR DB", () => {
 
     const lambdaInc: FunctionDefinition | undefined = d.findFunction(lambdasInIncAll[0]!);
     assert.isDefined(lambdaInc);
-    expect(short(lambdaInc)).toContain("x = (+ x 1)");
+    expect(short(lambdaInc)).toContain("x = x + 1");
 
     // 2. `fun x -> x + y` in `add_all`
     const addAll: Uid = searchUidByShortName(d, "add_all");
@@ -279,7 +279,7 @@ describe.skipIf(noApiKey)("MIR DB", () => {
 
     const lambdaAdd: FunctionDefinition | undefined = d.findFunction(lambdasInAddAll[0]!);
     assert.isDefined(lambdaAdd);
-    expect(short(lambdaAdd)).toContain("y x = (+ x y)");
+    expect(short(lambdaAdd)).toContain("y x = x + y");
 
     // 3. `fun x -> x * y` in the goal of the `instance`
     const instances: ProofObligationTask[] = [];
@@ -294,7 +294,7 @@ describe.skipIf(noApiKey)("MIR DB", () => {
 
     const lambdaMul: FunctionDefinition | undefined = d.findFunction(lambdasInGoal[0]!);
     assert.isDefined(lambdaMul);
-    expect(short(lambdaMul)).toContain("y x = (* x y)");
+    expect(short(lambdaMul)).toContain("y x = x * y");
 
     expect(
       [lambdaInc.name.shortName, lambdaAdd.name.shortName, lambdaMul.name.shortName],
