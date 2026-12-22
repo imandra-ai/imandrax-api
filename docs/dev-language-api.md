@@ -1,6 +1,6 @@
 ---
 created-date: 2026-11-19
-modified-date: 2026-11-27
+modified-date: 2026-12-22
 ---
 
 # Language clients: adding a language and keeping parity
@@ -505,12 +505,185 @@ example:
 
 There is no MIR text format: MIR is exchanged only as twine, and there is no parser from text, as
 turning IML into MIR involves steps the client does not replicate (content hashing, lambda lifting,
-type inference, ...). Printing a wrapper is for debugging and display.
+type inference, ...). Printing a wrapper is for display and debugging.
 
 - Terms, types, uids and the other main wrappers MUST print readably, in a syntax close to IML.
-- A float MUST print so it reads as a float (`1.0`).
-- Printed output is outside parity: clients MAY print differently, and tests MUST NOT compare one
-  client's output with another's.
+- Terms and types MUST print as specified below, so that every client prints them alike. The
+  language's own conversion to a string (`str`, `toString`, ...) uses the default options.
+- How the other wrappers print (regions, sequents, definitions, ...) is outside parity, except for
+  the terms and types in them.
+
+The printer of terms and types has three parts: _options_, _functions_ that a user can override,
+and a _layout engine_ that breaks lines.
+
+#### Options
+
+| Option         | Default  | Effect                                                                   |
+| -------------- | -------- | ------------------------------------------------------------------------ |
+| width          | one line | break lines to fit in a number of columns, where possible                |
+| type arguments | hidden   | print the types a symbol is instantiated at: `f<int, bool list>`         |
+| sequences      | shown    | when hidden, `a; b` prints as `b`                                        |
+| lambdas        | by name  | given a way to find definitions, print anonymous functions as functions  |
+| sharing        | off      | print a large repeated subterm once, and refer to it by a label after    |
+
+- A client MUST provide these options, with these defaults. By default nothing is left out, however
+  large the term.
+- **Width**: without a width, the output MUST be on one line. A width MUST only change whitespace.
+  Where the lines break is up to the client, but the layout engine SHOULD follow the algorithm of
+  Lindig's _Strictly Pretty_, a version of Wadler's _A prettier printer_ for strict languages. 
+- **Lambdas**: anonymous functions are lifted to top-level functions, which take the variables they
+  capture as their first arguments. When given a way to find definitions (such as the DB, chapter
+  5), a lifted function applied to fewer arguments than it has parameters prints as
+  `fun x y -> body`, with the remaining parameters, and with the arguments in place of the
+  parameters they are given for.
+- **Sharing**: a term is a graph, where one subterm can have many parents (3.4), so printing it in
+  full can take exponential space.
+  - A subterm is repeated when the same object occurs more than once; equal but distinct objects do
+    not count. It gets a label when it has at least 8 subterms, counting itself, and counting a
+    subterm again each time it occurs.
+  - It prints as `(... as #1)` at its first occurrence, and as `#1` at the others. Labels are
+    numbered from 1, in the order they are printed.
+  - A client MUST provide a way to print several terms together, such as the constraints of a
+    region, with labels shared between them.
+
+#### Overriding
+
+- A client MUST let users override how each of these prints: terms, types, uids, variables,
+  functions, infix operators, constructors, fields and constants.
+- Overriding one MUST keep the default for the others.
+- An override MUST apply at any depth: the default functions call each other through the customised
+  printer.
+- An override MUST be able to call the default, to handle some cases and pass on the others.
+- Overriding an operator MUST only change its text, not its precedence or whether it is infix.
+- Overrides return layout documents, not strings, so that lines still break around what they print.
+  A text document MUST accept a visible width different from its length, for colours and markup.
+
+How this is expressed depends on the language: a class with a method for each, a record of functions
+that take the printer as an argument, a trait with default methods, ... A visitor alone is not
+enough, as it does not make an override apply at any depth.
+
+#### Terms
+
+The examples use short uid names.
+
+| Term                                | Printed                                                    |
+| ----------------------------------- | ---------------------------------------------------------- |
+| Application                         | `f x (g y)`; `f` when there are no arguments               |
+| Infix operator, two arguments       | `x + y`                                                    |
+| `~-`, `~-.`, one argument           | `-x`, `-.x`                                                |
+| Operator anywhere else              | `(+)`, `( * )`, `Real.(<)`: see Operators                  |
+| `&&` or <code>\|\|</code> of itself | flat, however it is nested: `a && b && c`                  |
+| `If`                                | `if a then b else c`                                       |
+| Constructor                         | `C`, `C x`, `C (x, y)`                                     |
+| Constructor with labelled arguments | `C { a = x; b = y }`                                       |
+| List that ends in `[]`              | `[]`, `[x; y]`                                             |
+| Other list                          | `x :: y :: l`                                              |
+| Tuple                               | `(x, y)`                                                   |
+| Tuple field                         | `t.0`, numbered from 0                                     |
+| Record, record update               | `{ a = x; b = y }`, `{ r with a = x }`                     |
+| Record field                        | `r.a`                                                      |
+| Sequence                            | `a; b; c`                                                  |
+| `Destruct` of `Some`                | `Option.get t`                                             |
+| `Destruct` of `::`                  | `List.hd t` for argument 0, `List.tl t` for argument 1     |
+| Other `Destruct`                    | `Destruct(C, i, t)`, with `i` numbered from 0              |
+| `Is_a` of `[]`, `::`                | `t = []`, `t <> []`                                        |
+| Other `Is_a`                        | `Is_a(C, t)`                                               |
+| `Case`                              | `Case(t, [(C, a); (D, b)], d)`; without `, d` if no default |
+
+`Destruct`, `Is_a` and `Case` have no IML syntax. `Case` does not print as a `match`, as its cases
+bind no variables.
+
+- `::`, `[]` and `Some` are recognised by short name.
+- Long lists and long chains of `&&` or `||` MUST print without exhausting the stack.
+
+Constants:
+
+| Constant         | Printed                                                                           |
+| ---------------- | --------------------------------------------------------------------------------- |
+| Integer, Boolean | `-1`, `true`                                                                      |
+| Rational         | `3.0` for an integer, else a division: `-1.0 /. 2.0`                              |
+| Irrational real  | as the server gives it                                                            |
+| Float            | see below                                                                         |
+| String           | in double quotes; `\"`, `\\`, `\n`, `\t` and `\r` escaped, other control characters (below 32, and 127) as three decimal digits: `\001` |
+| Uid              | its name                                                                          |
+
+A float MUST print so it reads as a float, with the fewest digits that read back as the same float:
+
+- in decimal, with at least one digit after the point, if its decimal exponent is from -4 to 15:
+  `1.0`, `0.0001`, `1000000000000000.0`;
+- else with an exponent that has a sign and at least two digits: `1e+16`, `1.5e-07`;
+- `-0.0`, `inf`, `-inf` and `nan` for the special values.
+
+#### Types
+
+| Type             | Printed                              |
+| ---------------- | ------------------------------------ |
+| Variable         | `'a`                                 |
+| Function         | `a -> b -> c`, `(a -> b) -> c`       |
+| Tuple            | `a * b`, `(a * b) * (c -> d)`        |
+| Type constructor | `int`, `int option list`, `(a, b) t` |
+
+#### Operators
+
+An operator prints infix only when it has two arguments and its whole printed name, with any module
+path and suffix, is in this table. From tightest to loosest:
+
+| Operators                                                         | Associativity |
+| ----------------------------------------------------------------- | ------------- |
+| `**…` `lsl` `lsr` `asr`                                           | right         |
+| `*…` `/…` `%…` `mod` `land` `lor` `lxor`                          | left          |
+| `+…` `-…`                                                         | left          |
+| `::`                                                              | right         |
+| `@…` `^…`                                                         | right         |
+| `=…` `<…` `>…` <code>\|…</code> `&…` `$…` `!=`                    | left          |
+| `&` `&&`                                                          | right         |
+| `or` <code>\|\|</code>                                            | right         |
+| `==>`                                                             | right         |
+| `<==`                                                             | left          |
+| `<==>`                                                            | none          |
+
+- `x…` is any operator that starts with `x`. The exact names in the table come first (`==>` is not
+  an `=…`), then the longest prefix (`**` is not a `*…`).
+- `implies`, `explies` and `iff` print as `==>`, `<==` and `<==>`.
+- Any other operator, or one without two arguments, prints in parentheses as a function does, with
+  the module path outside: `Real.(<) x y`, `(+) x`. Dropping the path would make `Real.<` look like
+  the `<` of integers. There are spaces inside the parentheses if the operator starts or ends with
+  `*`, which would otherwise read as a comment: `( * )`.
+
+The table is kept as data in `scripts/gen_pp_operator_data.py`, which generates a source file for each
+client. A client SHOULD use a generated file rather than its own copy.
+
+#### Parentheses
+
+A term MUST get parentheses exactly when it binds more loosely than its context requires. From
+tightest to loosest, terms bind as:
+
+1. variables, names, constants, tuples, `[...]`, `{ ... }` and field access;
+2. applications, constructors with arguments, `Destruct`, `Is_a` and `Case` in any of their forms
+   other than `t = []` and `t <> []`, which bind like `=`;
+3. unary minus, and negative numbers;
+4. infix operators, by the table above; a rational that prints as a division binds like one;
+5. `if`;
+6. sequences and `fun`.
+
+What a context requires:
+
+| Context                                                                        | Requires at least |
+| ------------------------------------------------------------------------------ | ----------------- |
+| argument of an application; only argument of a constructor; function applied, unless it is a symbol; term whose field is accessed; `r` in `{ r with ... }` | 1 |
+| operand of a unary minus                                                       | 2                 |
+| operand of an infix operator, on the side it associates to                     | its own level     |
+| operand of an infix operator, on the other side; both if it does not associate | the next tighter level |
+| operand of a flat `&&` or <code>\|\|</code>                                    | the next tighter level |
+| component of a tuple, several constructor arguments, or `Destruct(...)`, `Is_a(...)`, `Case(...)` | 4 |
+| condition and branches of an `if`; element of a list; value of a field or label; any term of a sequence but the last | 5 |
+| last term of a sequence, body of a `fun`, a whole term                         | 6                 |
+
+For example: `f (-1)`, `(x + y) * z`, `x - (y - z)`, `x *. (1.0 /. 2.0)`, `(a <==> b) <==> c`,
+`-(-x)`, `(f x).a`, `if a then (b; c) else d`.
+
+A replacement for a term gets the parentheses of its place: the context gives its requirement to the
+function that prints the term, which adds the parentheses.
 
 #### Uid names
 
@@ -572,7 +745,9 @@ bind intermediate results with `let` and `get`.
 
 ### Checklist
 
-- [ ] Printers exist for the main wrappers; no test compares output across clients.
+- [ ] Printers exist for the main wrappers; terms and types print as 6.1 specifies.
+- [ ] The printer has the options of 6.1, with their defaults; every function can be overridden,
+      applies at any depth, and can call the default.
 - [ ] The uid name switch defaults to full names, has a scoped form that restores it on error, and
       covers every uid a printer shows; only printed output depends on it.
 - [ ] Converting values loses nothing: exact numbers, an error rather than an approximation; the
@@ -592,6 +767,7 @@ the same inputs. The inputs are shared; the tests are written in each language's
 - **Offline tests** (no server) MUST cover:
   - the twine decoder: the conformance test (2.4) and the shared fixtures in
     `src/py/tests/twine/test_data`;
+  - the printer: every form, operator level, option and kind of override of 6.1;
   - wrapper conversion: converting a decomposition with shared nodes, value equality,
     `to_python` / `toJs` on generated values;
   - the client against a fake server: request shape, headers, error mapping, session lifecycle.
@@ -607,7 +783,8 @@ the same inputs. The inputs are shared; the tests are written in each language's
 - Integration tests SHOULD use the same IML sources in every client, so a server change shows up
   everywhere.
 - Tests MUST assert in the client's own terms (its values, its equality, its fields), and MUST NOT
-  compare against another client's printed output.
+  compare against another client's printed output. What a term or type should print as comes from
+  6.1.
 - Known server bugs MUST be tests that are expected to fail (strict), so a fix is noticed.
 
 ### Checklist
@@ -711,7 +888,7 @@ OCaml defines the types and is the server's own language, so it has no column.
 | Lazy task fetching, `set_client` (4.5)    | ✓      | ✓          | n/a  |
 | Errors (4.6)                              | ◐      | ✓          | n/a  |
 | MIR DB lookups and search (5)             | ✓      | ✓          | n/a  |
-| Printers (6.1)                            | ✓      | ✓          | n/a  |
+| Printers (6.1)                            | ✓      | ◐          | n/a  |
 | Uid name switch (6.1)                     | ✓      | ✓          | n/a  |
 | `to_python` / `toJs` (6.2)                | ✓      | ✓          | n/a  |
 | Decomposition combinators (6.3)           | ✓      | B          | n/a  |
@@ -721,6 +898,8 @@ OCaml defines the types and is the server's own language, so it has no column.
 
 Partial support (◐):
 
+- Printers, TypeScript: terms and types do not print as 6.1 specifies yet, and there are no options
+  or overrides.
 - Twirp RPC layer, TypeScript: the `Content-Type` of a 200 reply is not checked.
 - Connecting, Python: an API version mismatch is not detected. TypeScript: it is detected only from
   an `invalid_argument` reply to `create_session`, but the server answers an unknown version with
