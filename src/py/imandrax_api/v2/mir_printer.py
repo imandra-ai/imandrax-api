@@ -23,7 +23,7 @@ from imandrax_api._pretty import (
     text,
 )
 
-from ._pp_operator_data import ALIASES, INFIX, UNARY
+from ._pp_operator_data import INFIX_OPERATORS, OPERATOR_ALIASES, UNARY_OPERATORS, Level
 from .mir import (
     AppliedSymbol,
     Apply,
@@ -80,25 +80,28 @@ __all__ = [
 
 
 class Precedence(IntEnum):
-    """What a context requires of the term in it: to bind at least this tightly
+    """How tightly a term binds: it gets parentheses in a place that requires a higher level
 
-    A term that binds more loosely gets parentheses. The levels of infix operators are
-    between `ELEMENT` and `UNARY`.
+    For example, `*` requires at least its own level on its left. `+` has a lower one, so
+    `x + y` gets parentheses there: `(x + y) * z`.
     """
 
     ANY = 0
-    """No term gets parentheses, e.g. a whole term, or the last term of a sequence"""
+    """`a; b` and `fun x -> a`; required of a whole term, so nothing gets parentheses"""
     BRANCH = 1
-    """Sequences and `fun` get parentheses, e.g. in the branch of an `if`, or in a list"""
+    """`if a then b else c`; required of e.g. its branches"""
     ELEMENT = 2
-    """`if` does too, e.g. in a tuple"""
-    UNARY = 2 + len(INFIX)
-    """Infix operators do too"""
-    APPLICATION = 3 + len(INFIX)
-    """Unary minuses and negative numbers do too, e.g. as the operand of a unary minus"""
-    ATOM = 4 + len(INFIX)
-    """Applications do too, e.g. as the argument of a function, or before `.field`"""
+    """Not the level of any term; required of e.g. the elements of a tuple"""
+    # 10 to 29: infix operators, one level for each row of the operator table
+    UNARY_MINUS = 30
+    """`-a` and negative numbers"""
+    APPLICATION = 40
+    """`f a` and `C a`"""
+    ATOM = 50
+    """Names, other literals, `r.a` and anything in brackets; required of e.g. arguments"""
 
+
+_LOOSEST_OPERATOR = 10
 
 # Precedence of types
 _ARROW = Precedence.ANY
@@ -108,40 +111,63 @@ _TYPE_ATOM = Precedence.ELEMENT
 # Operators
 # =========
 
-_LEVEL_OF_NAME: dict[str, int] = {
-    name: Precedence.UNARY - 1 - i for i, l in enumerate(INFIX) for name in l.names
-}
-_LEVEL_OF_PREFIX: list[tuple[str, int]] = sorted(
-    ((p, Precedence.UNARY - 1 - i) for i, l in enumerate(INFIX) for p in l.prefixes),
-    key=lambda x: -len(x[0]),
+# The table goes from the tightest to the loosest operators, and levels the other way
+_INFIX_LEVELS: dict[int, Level] = dict(
+    enumerate(reversed(INFIX_OPERATORS), start=_LOOSEST_OPERATOR)
 )
-_ASSOCIATIVITY = {
-    Precedence.UNARY - 1 - i: l.associativity for i, l in enumerate(INFIX)
+assert max(_INFIX_LEVELS) < Precedence.UNARY_MINUS
+_LEVEL_OF_NAME: dict[str, int] = {
+    name: n for n, level in _INFIX_LEVELS.items() for name in level.names
+}
+_LEVEL_OF_PREFIX: dict[str, int] = {
+    prefix: n for n, level in _INFIX_LEVELS.items() for prefix in level.prefixes
 }
 
-_OPERATOR = re.compile(r"[!$%&*+\-./:<=>?@^|~#]+")
-_QUALIFIED = re.compile(r"((?:[A-Z][\w']*\.)*)(.+)", re.DOTALL)
+# Users can define operators, so there is no list of all of them: any name made of these
+# characters is one
+_SYMBOLS = r"[!$%&*+\-./:<=>?@^|~#]+"
+_SYMBOLIC_OPERATOR = re.compile(_SYMBOLS)
+# e.g. `let*`, `and+`
+_BINDING_OPERATOR = re.compile(rf"(let|and){_SYMBOLS}")
 
 
 def _infix_level(op: str) -> int | None:
     """The level of an infix operator, `None` if `op` is not one"""
-    if (level := _LEVEL_OF_NAME.get(op)) is not None:
-        return level
-    if _OPERATOR.fullmatch(op):
-        for prefix, level in _LEVEL_OF_PREFIX:
-            if op.startswith(prefix):
-                return level
-    return None
+    if op in _LEVEL_OF_NAME:
+        return _LEVEL_OF_NAME[op]
+    if not _SYMBOLIC_OPERATOR.fullmatch(op):
+        return None
+    # As in OCaml, the first characters decide: `+!` is on the level of `+`
+    prefixes = [p for p in _LEVEL_OF_PREFIX if op.startswith(p)]
+    return _LEVEL_OF_PREFIX[max(prefixes, key=len)] if prefixes else None
 
 
 def _is_operator(name: str) -> bool:
-    """Whether `name`, without a module path, is lexed as an operator rather than an identifier"""
-    return _OPERATOR.fullmatch(name) is not None or name in _LEVEL_OF_NAME
+    """Whether `name`, without a module path, is an operator rather than an identifier"""
+    return (
+        name in _LEVEL_OF_NAME  # has the ones that are words, such as `mod`
+        or _SYMBOLIC_OPERATOR.fullmatch(name) is not None
+        or _BINDING_OPERATOR.fullmatch(name) is not None
+    )
+
+
+def _split_module_path(name: str) -> tuple[str, str]:
+    """`("Real.", "<")` for `Real.<`, and `("", "<")` for `<`"""
+    path, rest = "", name
+    # Only a dot after a capitalised name ends a module: `+.` is an operator
+    while rest[:1].isupper() and "." in rest:
+        module, _, rest = rest.partition(".")
+        path += f"{module}."
+    return path, rest
 
 
 def _operands_prec(level: int) -> tuple[int, int]:
-    """What an operator on `level` requires of its left and right operands"""
-    match _ASSOCIATIVITY[level]:
+    """What an operator on `level` requires of its left and right operands
+
+    The side it associates to can have the same level: `-` is left-associative, so `(a - b) - c`
+    is `a - b - c`, and `a - (b - c)` keeps its parentheses.
+    """
+    match _INFIX_LEVELS[level].associativity:
         case "left":
             return level, level + 1
         case "right":
@@ -154,18 +180,18 @@ def _operator_text(id: Uid) -> str:
     """What `id` is as an operator: its printed name, or the operator it is an alias of"""
     # The whole name, so that `Real.<` is not infix: `x < y` would read as comparing ints
     name = str(id)
-    return ALIASES.get(name, name)
+    return OPERATOR_ALIASES.get(name, name)
 
 
 def _name_as_value(id: Uid) -> str | None:
     """The name of an operator where it is not infix, e.g. `(+)` or `Real.(<)`, else `None`"""
     printed = str(id)
-    if (alias := ALIASES.get(printed)) is not None:
+    if (alias := OPERATOR_ALIASES.get(printed)) is not None:
         return f"({alias})"
-    m = _QUALIFIED.fullmatch(id.short_name)
-    if m is None or not _is_operator(m[2]):
+    path, name = _split_module_path(id.short_name)
+    if not _is_operator(name):
         return None
-    path, op = m[1], printed.removeprefix(m[1])
+    op = printed.removeprefix(path)  # unlike `name`, with the hash if it is printed
     # `(*` would start a comment, and `*)` end one
     return (
         f"{path}( {op} )" if op.startswith("*") or op.endswith("*") else f"{path}({op})"
@@ -175,10 +201,19 @@ def _name_as_value(id: Uid) -> str | None:
 # Constants
 # =========
 
-_ESCAPES = {'"': '\\"', "\\": "\\\\", "\n": "\\n", "\t": "\\t", "\r": "\\r"}
+_ESCAPES = {
+    '"': '\\"',
+    "\\": "\\\\",
+    "\n": "\\n",
+    "\t": "\\t",
+    "\r": "\\r",
+}
+"""Characters that have to be escaped in a string literal, and how"""
 
 
 def _string_literal(s: str) -> str:
+    """`s` as it is written in IML, e.g. `"a\\"b"` for `a"b`"""
+
     def escape(c: str) -> str:
         if c in _ESCAPES:
             return _ESCAPES[c]
@@ -220,7 +255,7 @@ def _constant_level(c: Const) -> int:
             return Precedence.ATOM
         case _:
             return (
-                Precedence.UNARY
+                Precedence.UNARY_MINUS
                 if const_to_string(c).startswith("-")
                 else Precedence.ATOM
             )
@@ -360,7 +395,7 @@ class TermPrinter:
     def operator(self, s: AppliedSymbol) -> Doc:
         """A symbol as an infix operator or a unary minus; this only changes its text"""
         op = _operator_text(s.id)
-        return text(UNARY.get(op, op))
+        return text(UNARY_OPERATORS.get(op, op))
 
     def constructor(self, c: AppliedSymbol) -> Doc:
         """A constructor, except in lists"""
@@ -467,9 +502,12 @@ class TermPrinter:
                     and (l := _infix_level(_operator_text(s.id))) is not None
                 ):
                     doc, level = self._infix(t, s, l), l
-                elif len(args) == 1 and _operator_text(s.id) in UNARY:
-                    operand = self.term(args[0], Precedence.UNARY + 1)
-                    doc, level = concat(self.operator(s), operand), Precedence.UNARY
+                elif len(args) == 1 and _operator_text(s.id) in UNARY_OPERATORS:
+                    operand = self.term(args[0], Precedence.APPLICATION)
+                    doc, level = (
+                        concat(self.operator(s), operand),
+                        Precedence.UNARY_MINUS,
+                    )
                 else:
                     xs = [concat(line, self.term(a, Precedence.ATOM)) for a in args]
                     doc = group(concat(self.function(s), nest(2, concat(*xs))))

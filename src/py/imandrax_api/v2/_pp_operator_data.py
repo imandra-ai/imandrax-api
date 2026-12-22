@@ -11,7 +11,7 @@ class Level(NamedTuple):
     """Every operator starting with one of these, unless a level has its exact name"""
 
 
-INFIX: tuple[Level, ...] = (
+INFIX_OPERATORS: tuple[Level, ...] = (
     Level("right", ("lsl", "lsr", "asr"), ("**",)),
     Level("left", ("mod", "land", "lor", "lxor"), ("*", "/", "%")),
     Level("left", (), ("+", "-")),
@@ -26,8 +26,8 @@ INFIX: tuple[Level, ...] = (
 )
 """The levels of infix operators, from the tightest to the loosest"""
 
-UNARY: dict[str, str] = {"~-": "-", "~-.": "-."}
+UNARY_OPERATORS: dict[str, str] = {"~-": "-", "~-.": "-."}
 """How the unary minuses print"""
 
-ALIASES: dict[str, str] = {"implies": "==>", "explies": "<==", "iff": "<==>"}
+OPERATOR_ALIASES: dict[str, str] = {"implies": "==>", "explies": "<==", "iff": "<==>"}
 """Functions that print as an operator"""

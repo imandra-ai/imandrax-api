@@ -76,15 +76,15 @@ class Level(NamedTuple):
     """Every operator starting with one of these, unless a level has its exact name"""
 
 
-INFIX: tuple[Level, ...] = (
+INFIX_OPERATORS: tuple[Level, ...] = (
 {levels}
 )
 """The levels of infix operators, from the tightest to the loosest"""
 
-UNARY: dict[str, str] = {{{entries(ops["unary"])}}}
+UNARY_OPERATORS: dict[str, str] = {{{entries(ops["unary"])}}}
 """How the unary minuses print"""
 
-ALIASES: dict[str, str] = {{{entries(ops["aliases"])}}}
+OPERATOR_ALIASES: dict[str, str] = {{{entries(ops["aliases"])}}}
 """Functions that print as an operator"""
 '''
 

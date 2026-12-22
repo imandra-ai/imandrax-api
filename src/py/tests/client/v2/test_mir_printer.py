@@ -229,6 +229,11 @@ CASES: list[tuple[Any, str]] = [
         "fold ( * ) (mod) (==>)",
     ),
     (["app", "Real.<", "x", "y"], "Real.(<) x y"),
+    (["app", "Été.+.", "x", "y"], "Été.(+.) x y"),
+    (["app", "let*", "x", "y"], "( let* ) x y"),
+    (["app", "M.and+", "x", "y"], "M.(and+) x y"),
+    (["app", "letter", "x", "y"], "letter x y"),
+    (["app", "+!", ["app", "*!", "x", "y"], "z"], "x *! y +! z"),
     (["app", "List.map", ["sym", "f"], "l"], "List.map f l"),
     (["app", "$lambda_1", "x", "y"], "$lambda_1 x y"),
     # Conditionals, fields, tuples and sequences
@@ -386,12 +391,12 @@ type Tree = str | tuple[str, Tree, Tree]
 
 
 def level_of(op: str) -> int:
-    for i, l in enumerate(_pp_operator_data.INFIX):
+    for i, l in enumerate(_pp_operator_data.INFIX_OPERATORS):
         if op in l.names:
             return i
     prefixes = [
         (p, i)
-        for i, l in enumerate(_pp_operator_data.INFIX)
+        for i, l in enumerate(_pp_operator_data.INFIX_OPERATORS)
         for p in l.prefixes
         if op[0] == p
     ]
@@ -406,7 +411,7 @@ def parse(s: str) -> Tree:
         tok = tokens.pop(0)
         if tok != "(":
             return tok
-        t = expr(len(_pp_operator_data.INFIX))
+        t = expr(len(_pp_operator_data.INFIX_OPERATORS))
         assert tokens.pop(0) == ")"
         return t
 
@@ -414,13 +419,13 @@ def parse(s: str) -> Tree:
         left = atom()
         while tokens and tokens[0] != ")" and (l := level_of(tokens[0])) <= loosest:
             op = tokens.pop(0)
-            assoc = _pp_operator_data.INFIX[l].associativity
+            assoc = _pp_operator_data.INFIX_OPERATORS[l].associativity
             left = (op, left, expr(l if assoc == "right" else l - 1))
             if assoc == "none" and tokens and tokens[0] != ")":
                 assert level_of(tokens[0]) != l, "a non-associative operator chains"
         return left
 
-    result = expr(len(_pp_operator_data.INFIX))
+    result = expr(len(_pp_operator_data.INFIX_OPERATORS))
     assert not tokens
     return result
 
