@@ -289,6 +289,12 @@ OPTION_CASES: list[tuple[Any, dict[str, Any], str]] = [
         {"width": 12},
         "a = 1\n&& b = 2\n&& c",
     ),
+    # Lines inside the parentheses of a sequence are indented by the keyword before it
+    (
+        ["if", ["seq", "aaaa", "b"], ["seq", "cccc", "d"], ["if", "x", "y", "zzzz"]],
+        {"width": 11},
+        "if (aaaa;\n    b)\nthen (cccc;\n      d)\nelse if x\n  then y\n  else zzzz",
+    ),
     # Lines inside an operand are indented by the operator before it
     (
         ["app", "&&", "a", ["if", "b", ["app", "f", "x"], ["app", "g", "x"]]],

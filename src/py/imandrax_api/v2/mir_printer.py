@@ -488,12 +488,11 @@ class TermPrinter:
             case If(condition=c, then_branch=a, else_branch=b):
                 doc = group(
                     concat(
-                        text("if "),
-                        nest(2, self.term(c, Precedence.BRANCH)),
+                        self._branch("if ", c),
                         line,
-                        nest(2, concat(text("then "), self.term(a, Precedence.BRANCH))),
+                        self._branch("then ", a),
                         line,
-                        nest(2, concat(text("else "), self.term(b, Precedence.BRANCH))),
+                        self._branch("else ", b),
                     )
                 )
                 level = Precedence.BRANCH
@@ -612,6 +611,14 @@ class TermPrinter:
         """Whether to label `t`"""
         # Not where captured variables stand for something: `t` can print differently elsewhere
         return not self._bindings and id(t) in self._shared
+
+    def _branch(self, keyword: str, t: Term) -> Doc:
+        """The condition or a branch of an `if`, after its keyword"""
+        # A sequence is in parentheses, and its lines are indented to be inside them. Others are
+        # not, as nested `if`s would go further to the right with each level.
+        in_parens = isinstance(t, Sequence) and self._sequences and t.prefix
+        indent = len(keyword) if in_parens else 2
+        return concat(text(keyword), nest(indent, self.term(t, Precedence.BRANCH)))
 
     def _row(self, name: Uid, value: Term) -> Doc:
         """`name = value`, in a record"""
