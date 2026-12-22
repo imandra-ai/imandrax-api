@@ -253,7 +253,7 @@ def test_lifted_lambdas_share_short_name_but_have_distinct_uids(
 
     lambda_inc: FunctionDefinition | None = db.find_function(lambdas_in_inc_all[0])
     assert lambda_inc is not None
-    assert "x = (+ x 1)" in repr(lambda_inc)
+    assert "x = x + 1" in repr(lambda_inc)
 
     # 2. `fun x -> x + y` in `add_all`
     add_all: Uid = search_uid_by_short_name(db, "add_all")
@@ -264,7 +264,7 @@ def test_lifted_lambdas_share_short_name_but_have_distinct_uids(
 
     lambda_add: FunctionDefinition | None = db.find_function(lambdas_in_add_all[0])
     assert lambda_add is not None
-    assert "y x = (+ x y)" in repr(lambda_add)
+    assert "y x = x + y" in repr(lambda_add)
 
     # 3. `fun x -> x * y` in the goal of the `instance`
     instance: ProofObligationTask
@@ -279,7 +279,7 @@ def test_lifted_lambdas_share_short_name_but_have_distinct_uids(
 
     lambda_mul: FunctionDefinition | None = db.find_function(lambdas_in_goal[0])
     assert lambda_mul is not None
-    assert "y x = (* x y)" in repr(lambda_mul)
+    assert "y x = x * y" in repr(lambda_mul)
 
     assert (
         lambda_inc.name.short_name

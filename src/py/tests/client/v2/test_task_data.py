@@ -156,7 +156,7 @@ def test_evaluation_task(tasks: tuple[Task, ...]):
         """\
 Apply(
     type=<ConstructedType int>,
-    function=<Symbol +>,
+    function=<Symbol (+)>,
     arguments=(<Constant 1>, <Constant 2>),
 )\
 """
@@ -182,8 +182,8 @@ def test_theorem(tasks: tuple[Task, ...]):
         """\
 ProofObligation(
     description='prove theorem thm1',
-    goal=((<Variable xs>,), <Apply (= (f xs) (List.map $lambda xs))>),
-    tactic=TermTactic(variables=(<Variable _x_0>,), term=<Apply (Tactic.default _x_0)>),
+    goal=((<Variable xs>,), <Apply f xs = List.map $lambda xs>),
+    tactic=TermTactic(variables=(<Variable _x_0>,), term=<Apply Tactic.default _x_0>),
     is_instance=False,
     timeout=None,
     upto=None,
@@ -218,7 +218,7 @@ ProofObligation(
     description='prove verify statement _instance_7_1',
     goal=(
         (<Variable xs>, <Variable y>),
-        <Apply (<> (f xs) (List.map ($lambda y) xs))>,
+        <Apply f xs <> List.map ($lambda y) xs>,
     ),
     tactic=DefaultTheoremTactic(max_steps=100, upto=None),
     is_instance=True,
@@ -273,10 +273,10 @@ def test_decomposition(tasks: tuple[Task, ...]):
     assert ctor_repr(req.term) == snapshot(
         """\
 Apply(
-    type=<ConstructedType Decomp.t string result>,
-    function=<Symbol Decomp.|>>>,
+    type=<ConstructedType (Decomp.t, string) result>,
+    function=<Symbol Decomp.(|>>)>,
     arguments=(
-        <Apply (Decomp.top None None None Some false None None ())>,
+        <Apply Decomp.top None None None (Some false) None None ()>,
         <Symbol Decomp.prune>,
         <Constant f>,
     ),
@@ -297,7 +297,7 @@ Decomposition(
     id=<Uid f>,
     arguments=(<Variable xs>,),
     regions=(
-        <Region constraints: [true] invariant: (List.map $lambda xs) status: feasible>,
+        <Region constraints: [true] invariant: List.map $lambda xs status: feasible>,
     ),
 )\
 """
