@@ -289,6 +289,27 @@ OPTION_CASES: list[tuple[Any, dict[str, Any], str]] = [
         {"width": 12},
         "a = 1\n&& b = 2\n&& c",
     ),
+    # Lines inside an operand are indented by the operator before it
+    (
+        ["app", "&&", "a", ["if", "b", ["app", "f", "x"], ["app", "g", "x"]]],
+        {"width": 16},
+        "a\n&& (if b\n    then f x\n    else g x)",
+    ),
+    (
+        ["app", "+", ["if", "b", "xxxx", "yyyy"], "z"],
+        {"width": 12},
+        "(if b\n then xxxx\n else yyyy)\n+ z",
+    ),
+    (
+        ["app", "~-.", ["if", "b", "xxxx", "yyyy"]],
+        {"width": 12},
+        "-.(if b\n   then xxxx\n   else yyyy)",
+    ),
+    (
+        ["con", "::", "a", ["con", "::", ["if", "b", "xxxx", "yyyy"], "l"]],
+        {"width": 16},
+        "a\n:: (if b\n    then xxxx\n    else yyyy)\n:: l",
+    ),
     (
         ["record", {"a": ["con", "::", 1, ["con", "::", 2, ["con", "[]"]]], "b": "x"}],
         {"width": 14},

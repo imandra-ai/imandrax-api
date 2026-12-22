@@ -176,6 +176,14 @@ def _operands_prec(level: int) -> tuple[int, int]:
             return level + 1, level + 1
 
 
+def _infix_chain(operands: list[Doc], op: Doc, op_width: int) -> Doc:
+    """`a op b op c`, on one line or with a line for each operand"""
+    first, *rest = operands
+    # Lines inside an operand start where the operand does, after `op` and a space
+    rest = [nest(op_width + 1, x) for x in rest]
+    return group(separated([first, *rest], concat(line, op, text(" "))))
+
+
 def _operator_text(id: Uid) -> str:
     """What `id` is as an operator: its printed name, or the operator it is an alias of"""
     # The whole name, so that `Real.<` is not infix: `x < y` would read as comparing ints
@@ -503,7 +511,8 @@ class TermPrinter:
                 ):
                     doc, level = self._infix(t, s, l), l
                 elif len(args) == 1 and _operator_text(s.id) in UNARY_OPERATORS:
-                    operand = self.term(args[0], Precedence.APPLICATION)
+                    width = len(UNARY_OPERATORS[_operator_text(s.id)])
+                    operand = nest(width, self.term(args[0], Precedence.APPLICATION))
                     doc, level = (
                         concat(self.operator(s), operand),
                         Precedence.UNARY_MINUS,
@@ -628,7 +637,7 @@ class TermPrinter:
                         stack += [b, a]
                     case _:
                         xs.append(self.term(u, level + 1))
-        return group(separated(xs, concat(line, self.operator(s), text(" "))))
+        return _infix_chain(xs, self.operator(s), len(op))
 
     def _list(self, t: Construct) -> tuple[Doc, int]:
         """`[a; b]`, or `a :: b :: rest` if the list does not end in `[]`"""
@@ -648,7 +657,7 @@ class TermPrinter:
             return enclosed("[", xs, "]", ";"), Precedence.ATOM
         left, right = _operands_prec(_LEVEL_OF_CONS)
         xs = [*(self.term(x, left) for x in items), self.term(rest, right)]
-        return group(separated(xs, concat(line, text(":: ")))), _LEVEL_OF_CONS
+        return _infix_chain(xs, text("::"), 2), _LEVEL_OF_CONS
 
     # Anonymous functions
     # -------------------
