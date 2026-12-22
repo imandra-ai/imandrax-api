@@ -1,5 +1,7 @@
 /** The term printer, against 6.1 of `docs/dev-language-api.md` */
 
+// ai-disclosure: autonomous
+
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 

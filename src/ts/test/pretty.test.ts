@@ -1,3 +1,5 @@
+// ai-disclosure: autonomous
+
 import { describe, expect, test } from "vitest";
 
 import { concat, group, line, nest, render, softline, text } from "../lib/internal/pretty.js";
