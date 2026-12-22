@@ -527,12 +527,11 @@ export class TermPrinter {
         return [
           group(
             concat(
-              text("if "),
-              nest(2, this.term(t.condition, BRANCH)),
+              this.branch("if ", t.condition),
               line,
-              nest(2, concat(text("then "), this.term(t.thenBranch, BRANCH))),
+              this.branch("then ", t.thenBranch),
               line,
-              nest(2, concat(text("else "), this.term(t.elseBranch, BRANCH))),
+              this.branch("else ", t.elseBranch),
             ),
           ),
           BRANCH,
@@ -642,6 +641,16 @@ export class TermPrinter {
   private application(f: Doc, args: readonly Term[]): Doc {
     const xs = args.map((a) => concat(line, this.term(a, Precedence.ATOM)));
     return group(concat(f, nest(2, concat(...xs))));
+  }
+
+  /** The condition or a branch of an `if`, after its keyword */
+  private branch(keyword: string, t: Term): Doc {
+    // A sequence is in parentheses, and its lines are indented to be inside them. Others are not,
+    // as nested `if`s would go further to the right with each level.
+    const inParens =
+      t.kind === "sequence" && this.options.sequences !== false && t.prefix.length > 0;
+    const indent = inParens ? keyword.length : 2;
+    return concat(text(keyword), nest(indent, this.term(t, Precedence.BRANCH)));
   }
 
   /** `name = value`, in a record */

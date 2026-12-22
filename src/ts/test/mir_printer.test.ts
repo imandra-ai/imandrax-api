@@ -336,6 +336,13 @@ describe("options", () => {
     );
   });
 
+  test("lines inside a sequence are indented by the keyword before it", () => {
+    const t = ite(seq([v("aaaa")], b), seq([v("cccc")], d), ite(x, y, v("zzzz")));
+    expect(new TermPrinter({ width: 11 }).format(termOfLib(t))).toBe(
+      "if (aaaa;\n    b)\nthen (cccc;\n      d)\nelse if x\n  then y\n  else zzzz",
+    );
+  });
+
   test("type arguments", () => {
     const f = termOfLib(
       term(new lib.Mir_Term_view_Sym(appliedSym("f", [ty("int"), ty("list", ty("bool"))]))),
