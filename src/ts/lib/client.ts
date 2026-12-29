@@ -181,6 +181,22 @@ function callOptions({ timeoutMs, signal }: CallOptions): CallOptions {
 }
 
 /**
+ * The error for a `create_session`/`open_session` failure that means the server rejected the API
+ * version: `invalid_argument`, or the gateway's bare 404 for an unknown `x-api-version`. That 404
+ * is indistinguishable from a wrong URL, so the body is never inspected.
+ */
+function apiVersionError(e: unknown): ApiVersionMismatchError | undefined {
+  if (!(e instanceof TwirpError)) return undefined;
+  const gateway404 = e.code === "bad_route" && e.meta?.http_error_from_intermediary === "true";
+  if ((e.code !== "invalid_argument" || isSessionNotFound(e)) && !gateway404) return undefined;
+  return new ApiVersionMismatchError(
+    `API version mismatch: the server rejected API version ${apiTypesVersion}. Try upgrading the @imandra/imandrax-api package.` +
+      (gateway404 ? " If it is the latest, check the URL." : ""),
+    { cause: e },
+  );
+}
+
+/**
  * A client for the ImandraX API
  *
  * Connect with `Client.connect`, which creates a session (or reopens one), and close it with
@@ -231,13 +247,7 @@ export class Client {
           callOpts,
         );
       } catch (e) {
-        if (e instanceof TwirpError && e.code === "invalid_argument") {
-          throw new ApiVersionMismatchError(
-            "API version mismatch. Try upgrading the @imandra/imandrax-api package.",
-            { cause: e },
-          );
-        }
-        throw e;
+        throw apiVersionError(e) ?? e;
       }
     };
 
@@ -260,7 +270,7 @@ export class Client {
       if (isSessionNotFound(e) && options.createIfNotFound) {
         return new Client(transport, await createSession());
       }
-      throw e;
+      throw apiVersionError(e) ?? e;
     }
   }
 

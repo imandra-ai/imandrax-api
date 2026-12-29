@@ -105,7 +105,7 @@ class Client:
         server_path_prefix: str = "/api/v1",
         auth_token: str | None = None,
         api_key: str | None = None,
-        timeout: int = 30,
+        timeout: float = 30,
         session_id: str | None = None,
         create_if_not_found: bool = False,
     ):
@@ -130,9 +130,13 @@ class Client:
     ) -> None:
         self._client.__exit__(exc_type, exc_val, exc_tb)
 
-    def status(self) -> str:
-        """The server's status message"""
-        return self._client.status().msg
+    def status(self, timeout: float | None = None) -> str:
+        """The server's status message
+
+        Args:
+            timeout: The HTTP request timeout, in seconds; `None` uses the client's `timeout`
+        """
+        return self._client.status(timeout=timeout).msg
 
     def eval_src(
         self,
@@ -433,8 +437,6 @@ class Client:
         Args:
             task_id: The ID of the task
         """
-
-        timeout = timeout or self._client._timeout
         tid = (
             task_id._raw if isinstance(task_id, TaskID) else task_pb2.TaskID(id=task_id)
         )
@@ -447,7 +449,6 @@ class Client:
         Args:
             task_id: The ID of the task
         """
-        timeout = timeout or self._client._timeout
         tid = (
             task_id._raw if isinstance(task_id, TaskID) else task_pb2.TaskID(id=task_id)
         )
@@ -492,7 +493,7 @@ class AsyncClient:
         server_path_prefix: str = "/api/v1",
         auth_token: str | None = None,
         api_key: str | None = None,
-        timeout: int = 30,
+        timeout: float = 30,
         session_id: str | None = None,
         create_if_not_found: bool = False,
     ):
@@ -518,9 +519,13 @@ class AsyncClient:
     ) -> None:
         await self._client.__aexit__(exc_type, exc_val, exc_tb)
 
-    async def status(self) -> str:
-        """The server's status message"""
-        return (await self._client.status()).msg
+    async def status(self, timeout: float | None = None) -> str:
+        """The server's status message
+
+        Args:
+            timeout: The HTTP request timeout, in seconds; `None` uses the client's `timeout`
+        """
+        return (await self._client.status(timeout=timeout)).msg
 
     async def eval_src(
         self,
@@ -831,8 +836,6 @@ class AsyncClient:
         Args:
             task_id: The ID of the task
         """
-
-        timeout = timeout or self._client._timeout
         tid = (
             task_id._raw if isinstance(task_id, TaskID) else task_pb2.TaskID(id=task_id)
         )
@@ -847,7 +850,6 @@ class AsyncClient:
         Args:
             task_id: The ID of the task
         """
-        timeout = timeout or self._client._timeout
         tid = (
             task_id._raw if isinstance(task_id, TaskID) else task_pb2.TaskID(id=task_id)
         )

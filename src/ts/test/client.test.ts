@@ -32,6 +32,7 @@ afterEach(() => {
 });
 
 const SIMPLE = "imandrax.simple.Simple";
+const OPEN = "imandrax.session.SessionManager/open_session";
 
 describe("connect", () => {
   test("creates a session, with auth and version headers", async () => {
@@ -70,6 +71,47 @@ describe("connect", () => {
     const err = await Client.connect().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiVersionMismatchError);
     expect((err as Error).cause).toBeInstanceOf(TwirpError);
+  });
+
+  test("an invalid_argument on open_session is an API version mismatch", async () => {
+    server.on(OPEN, () => twirpError(400, "invalid_argument", "bad version"));
+    const err = await Client.connect({ sessionId: "old" }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiVersionMismatchError);
+    expect((err as Error).cause).toBeInstanceOf(TwirpError);
+  });
+
+  describe("a gateway 404 for an unknown API version", () => {
+    const fault = () => ({ status: 404, text: "fault filter abort" });
+    const mismatch = async (opts: Parameters<typeof Client.connect>[0]) => {
+      const err = await Client.connect(opts).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiVersionMismatchError);
+      expect((err as Error).message).toContain("check the URL");
+      expect((err as Error).cause).toMatchObject({ code: "bad_route" });
+      expect((err as Error).cause).toBeInstanceOf(TwirpError);
+    };
+
+    test("on create_session", async () => {
+      server.on(`${SIMPLE}/create_session`, fault);
+      await mismatch({});
+    });
+
+    test("on open_session", async () => {
+      server.on(OPEN, fault);
+      await mismatch({ sessionId: "old" });
+    });
+
+    test("on open_session with createIfNotFound", async () => {
+      server.withSessions().on(OPEN, fault);
+      await mismatch({ sessionId: "old", createIfNotFound: true });
+    });
+
+    test("is a plain TwirpError on other calls", async () => {
+      server.withSessions().on(`${SIMPLE}/status`, fault);
+      const c = await Client.connect();
+      const err = await c.status().catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(TwirpError);
+      expect(err).toMatchObject({ code: "bad_route" });
+    });
   });
 
   test("reopens a session", async () => {

@@ -7,10 +7,11 @@ from typing import Any, cast
 
 from google.protobuf.message import DecodeError, Message
 
+from .._errors import ImandraXError
 from . import errors
 
 
-class TwirpServerException(HTTPException):
+class TwirpServerException(ImandraXError, HTTPException):
     """A failed Twirp RPC call, with or without a reply (e.g. a timeout)
 
     Attributes:
