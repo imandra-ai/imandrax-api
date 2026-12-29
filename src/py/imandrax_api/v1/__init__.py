@@ -75,11 +75,11 @@ class Client:
         server_path_prefix: str = "/api/v1",
         auth_token: str | None = None,
         api_key: str | None = None,
-        timeout: int = 30,
+        timeout: float = 30,
         session_id: str | None = None,
         create_if_not_found: bool = False,
     ) -> None:
-        check_timeout(timeout, 30)
+        timeout = check_timeout(timeout, 30)
         # use a session to help with cookies. See https://requests.readthedocs.io/en/latest/user/advanced/#session-objects
         self._session = requests.Session()
         self._closed = False

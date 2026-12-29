@@ -191,6 +191,21 @@ def test_invalid_client_timeout(
     assert server.hits == []
 
 
+@pytest.mark.parametrize("cls", [v1.Client, v1.AsyncClient], ids=["v1", "v1-async"])
+def test_client_timeout_none_is_the_default(server: _Server, cls: Any) -> None:
+    """`timeout=None` means the default, as in the methods, and not "no timeout" at all"""
+    serve_session(server)
+
+    async def go() -> None:
+        async with cls(url=url_of(server), timeout=None) as c:
+            assert c._timeout == 30
+
+    if cls is v1.AsyncClient:
+        return asyncio.run(go())
+    with cls(url=url_of(server), timeout=None) as c:
+        assert c._timeout == 30
+
+
 @clients
 def test_status_timeout(server: _Server, cls: Any) -> None:
     """`status` takes a timeout, which overrides the client's"""
