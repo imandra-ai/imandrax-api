@@ -2,7 +2,8 @@
 
 - `StubServer`:
     - a plain HTTP server with no Twirp service or RPCs.
-    - answers every POST, whatever its path or body, with the reply its last `set_reply(...)` gave, and
+    - answers every POST, whatever its path or body, with the reply its last `set_reply(...)` gave,
+    - unless `set_reply(..., path=...)` gave that path a reply of its own, and
     - records the request in `received`.
 - Client helpers:
     - `StubClient` and `AsyncStubClient` have one made-up RPC `call`, built the way
@@ -38,12 +39,17 @@ class Request(NamedTuple):
     body: bytes
 
 
+Reply = tuple[int, bytes, dict[str, str], float]
+
+
 class StubServer(ThreadingHTTPServer):
-    """Answers every POST with the canned reply, whatever its path or body; records each
-    request"""
+    """Answers every POST with a canned reply, whatever its body: the reply for its path if one was
+    set, else the reply for every path; records each request"""
 
     daemon_threads = True
-    reply: tuple[int, bytes, dict[str, str], float]
+    reply: Reply
+    path_replies: dict[str, Reply]
+    """The replies for the paths that end with the key"""
     received: list[Request]
     """The requests it got, in order"""
 
@@ -53,12 +59,20 @@ class StubServer(ThreadingHTTPServer):
         body: bytes = b"",
         headers: dict[str, str] | None = None,
         delay: float = 0,
+        path: str | None = None,
     ) -> None:
         """Send this reply to every request from now on, after `delay` seconds
 
+        With `path`, send it only to the requests whose path ends with `path`; they get it whatever
+        the reply for every request is.
+
         `Content-Length` is the body's length, unless `headers` gives one.
         """
-        self.reply = (status, body, headers or {}, delay)
+        reply = (status, body, headers or {}, delay)
+        if path is None:
+            self.reply = reply
+        else:
+            self.path_replies[path] = reply
 
     @property
     def url(self) -> str:
@@ -71,7 +85,10 @@ class _Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         headers = {k.lower(): v for k, v in self.headers.items()}
         self.server.received.append(Request(self.path, headers, body))
-        status, body, headers, delay = self.server.reply
+        for_path = (
+            r for p, r in self.server.path_replies.items() if self.path.endswith(p)
+        )
+        status, body, headers, delay = next(for_path, None) or self.server.reply
         time.sleep(delay)
         self.send_response(status)
         for k, v in headers.items():
@@ -90,6 +107,7 @@ def serve() -> Generator[StubServer]:
     """A `StubServer` on a free local port, running until the context manager (`with` block) ends"""
     srv = StubServer(("127.0.0.1", 0), _Handler)
     srv.received = []
+    srv.path_replies = {}
     threading.Thread(
         target=srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
     ).start()

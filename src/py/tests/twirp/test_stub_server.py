@@ -21,6 +21,13 @@ def test_set_reply(server: StubServer) -> None:
     assert [r.path for r in server.received] == ["/", "/any/rpc"]
 
 
+def test_set_reply_for_a_path(server: StubServer) -> None:
+    server.set_reply(200)
+    server.set_reply(404, path="/status")
+    for path, status in [("/rpc/status", 404), ("/rpc/other", 200)]:
+        assert requests.post(server.url + path).status_code == status
+
+
 def test_received(server: StubServer) -> None:
     server.set_reply(200)
     requests.post(server.url + "/a/b", data=b"payload", headers={"X-Thing": "1"})
